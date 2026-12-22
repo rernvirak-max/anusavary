@@ -18,10 +18,11 @@ export const useUploadStore = defineStore('uploads', {
     sheetOpen: false,
     items: [],
     fields: {
-      album: '',
-      people: '',
+      albumId: '',
+      albumName: '',
+      people: [],
       place: '',
-      takenStart: ''
+      dateDraft: null
     },
     running: false,
     cancelled: false,
@@ -236,6 +237,13 @@ export const useUploadStore = defineStore('uploads', {
       this.running = false
       this.authPaused = false
       this.batchId = ''
+      this.fields = {
+        albumId: '',
+        albumName: '',
+        people: [],
+        place: '',
+        dateDraft: null
+      }
     }
   }
 })
