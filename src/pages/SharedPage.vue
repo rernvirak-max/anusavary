@@ -5,7 +5,7 @@
       :loading="loading"
       :error="error"
       empty-title="Nothing has been shared with you yet"
-      empty-body="When a family member shares a photo or album with you, it will appear here. Other people’s private photos stay hidden."
+      empty-body="When a family member shares a photo with you, it will appear here. Other people’s private photos stay hidden."
       @refresh="load"
     />
   </q-page>

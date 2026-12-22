@@ -34,6 +34,17 @@ export const useGalleryStore = defineStore('gallery', {
       this.photos = photos
     },
 
+    removePhotos(ids) {
+      const keys = new Set(ids.map(id => String(id)))
+      this.photos = this.photos.filter(item => !keys.has(this.photoKey(item)))
+      this.selectedIds = this.selectedIds.filter(id => !keys.has(id))
+      if (!this.selectedIds.length) this.selecting = false
+      if (this.viewerIndex >= this.photos.length) {
+        this.viewerIndex = Math.max(0, this.photos.length - 1)
+      }
+      if (!this.photos.length) this.viewerOpen = false
+    },
+
     replacePhoto(photo) {
       const key = this.photoKey(photo)
       this.photos = this.photos.map(item =>

@@ -12,6 +12,30 @@ const routes = [
     ]
   },
   {
+    path: '/invite/:token',
+    component: () => import('@/layouts/AuthLayout.vue'),
+    meta: { guest: true },
+    children: [
+      {
+        path: '',
+        name: 'invite-accept',
+        component: () => import('@/pages/InviteAcceptPage.vue')
+      }
+    ]
+  },
+  {
+    path: '/privacy',
+    component: () => import('@/layouts/AuthLayout.vue'),
+    meta: { requiresAuth: true },
+    children: [
+      {
+        path: '',
+        name: 'privacy',
+        component: () => import('@/pages/PrivacyNoticePage.vue')
+      }
+    ]
+  },
+  {
     path: '/',
     component: () => import('@/layouts/MainLayout.vue'),
     meta: { requiresAuth: true },

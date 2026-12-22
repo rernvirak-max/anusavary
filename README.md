@@ -76,6 +76,9 @@ The production build is a static SPA. No Node server is required at runtime.
 - **Admin** sees Family in the account menu.
 - **Member** and **Admin** see Upload. On phones the + button opens the photo picker. On desktop, Upload opens a file dialog, and dropping files on the window opens the same upload sheet. New uploads stay Private.
 - Upload reads `GET /api/uploads/limits`, creates a batch with `POST /api/upload-batches`, then posts each file to `POST /api/uploads` with `batch_id`. The Photos grid uses paginated `GET /api/photos` and authenticated thumb/web URLs. Processing retry is `POST /api/photos/{uuid}/processing/retry`. Dates, captions, and stories save with `PATCH /api/photos/{uuid}`. A multi-select date uses `POST /api/photos/bulk` with `photo_ids`. `GET /api/photos` also accepts `year` and `decade` overlap filters.
-- **Viewer** does not see Upload. Admin-only routes redirect to Photos.
+- Sharing uses `PUT /api/photos/{photo}/sharing` and `PUT /api/albums/{album}/sharing` with `visibility` and `user_ids`. Album members use `PUT/DELETE /api/albums/{album}/members/{user}`.
+- Trash uses `GET /api/trash`, `POST /api/trash/{photo}/restore`, and `DELETE /api/trash/{photo}`. Delete from the viewer or multi-select moves a photo to Trash.
+- First sign-in shows a privacy notice that must be accepted. Invite links open `/invite/{token}` so the person can set a name and password.
+- **Viewer** does not see Upload, Edit, Share, Delete, or Download original. Admin-only Family settings stay hidden from Members and Viewers.
 
 Under 820 px the app uses a bottom tab bar: Photos, Albums, Shared and Search. From 820 px to 1023 px it uses a collapsible rail. From 1024 px it uses a full left sidebar and a wide top bar with search.

@@ -28,7 +28,13 @@ export function normalizePhoto(raw) {
     owner_id: raw.owner_id ?? null,
     date_approximate: Boolean(raw.date_approximate),
     caption: raw.caption ?? '',
-    story: raw.story ?? ''
+    story: raw.story ?? '',
+    visibility: raw.visibility || 'private',
+    shared_user_ids: Array.isArray(raw.shared_user_ids)
+      ? raw.shared_user_ids
+      : Array.isArray(raw.user_ids)
+        ? raw.user_ids
+        : []
   }
 }
 

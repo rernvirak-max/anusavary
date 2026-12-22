@@ -121,7 +121,7 @@ async function onSubmit() {
         ? route.query.redirect
         : '/timeline'
     uploads.resumeAfterSignIn()
-    await router.replace(redirect)
+    await router.replace(auth.needsPrivacyNotice ? '/privacy' : redirect)
   } catch (err) {
     error.value = err.message
   }

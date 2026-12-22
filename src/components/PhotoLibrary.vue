@@ -170,9 +170,27 @@
           Set date
         </button>
         <button type="button" @click="notifySoon('Add to album')">Album</button>
-        <button type="button" @click="notifySoon('Share')">Share</button>
-        <button type="button" @click="notifySoon('Download')">Download</button>
-        <button type="button" @click="notifySoon('Delete')">Delete</button>
+        <button
+          v-if="canShareSelection"
+          type="button"
+          @click="shareOpen = true"
+        >
+          Share
+        </button>
+        <button
+          v-if="auth.canDownload"
+          type="button"
+          @click="notifySoon('Download')"
+        >
+          Download
+        </button>
+        <button
+          v-if="canDeleteSelection"
+          type="button"
+          @click="deleteSelection"
+        >
+          Delete
+        </button>
       </div>
     </div>
 
@@ -181,6 +199,12 @@
       :open="dateOpen"
       @close="dateOpen = false"
       @save="saveBulkDate"
+    />
+    <ShareSheet
+      :open="shareOpen"
+      :photos="selectedPhotos"
+      @close="shareOpen = false"
+      @saved="onShared"
     />
     <div v-if="bulkSummary" class="an-bulk-summary" role="status">
       <p>{{ bulkSummary }}</p>
@@ -193,12 +217,14 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import DatePickerSheet from '@/components/DatePickerSheet.vue'
+import ShareSheet from '@/components/ShareSheet.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import PhotoCell from '@/components/PhotoCell.vue'
 import PhotoGridSkeleton from '@/components/PhotoGridSkeleton.vue'
 import PhotoViewer from '@/components/PhotoViewer.vue'
 import { apiErrorMessage, ensureCsrf } from '@/services/api'
 import { bulkUpdatePhotos } from '@/services/photos'
+import { restorePhoto, trashPhoto } from '@/services/trash'
 import { dateOptimistic, datePayload } from '@/utils/photos'
 import { useAuthStore } from '@/stores/auth'
 import { useGalleryStore } from '@/stores/gallery'
@@ -237,9 +263,32 @@ const scrubbing = ref(false)
 const scrubLabel = ref('')
 const renderLimit = ref(80)
 const dateOpen = ref(false)
+const shareOpen = ref(false)
 const bulkSummary = ref('')
 let touchStartY = 0
 let pinchStart = 0
+
+const selectedPhotos = computed(() =>
+  props.photos.filter(photo => gallery.isSelected(photo))
+)
+
+function ownsPhoto(photo) {
+  return auth.isAdmin || String(photo?.owner_id) === String(auth.user?.id)
+}
+
+const canShareSelection = computed(
+  () =>
+    auth.canShare &&
+    selectedPhotos.value.length > 0 &&
+    selectedPhotos.value.every(ownsPhoto)
+)
+
+const canDeleteSelection = computed(
+  () =>
+    auth.canDelete &&
+    selectedPhotos.value.length > 0 &&
+    selectedPhotos.value.every(ownsPhoto)
+)
 
 const densityOptions = [
   { label: 'Years', value: 'years' },
@@ -364,6 +413,56 @@ async function saveBulkDate(draft) {
       error,
       'The date could not be set on the selected photos.'
     )
+    emit('refresh')
+  }
+}
+
+function onShared({ photos }) {
+  for (const saved of photos || []) {
+    if (saved) gallery.replacePhoto(saved)
+  }
+  gallery.clearSelect()
+  emit('refresh')
+}
+
+async function deleteSelection() {
+  const photos = [...selectedPhotos.value]
+  const ids = photos.map(photo => photoId(photo))
+  try {
+    await ensureCsrf()
+    for (const photo of photos) {
+      await trashPhoto(photo)
+    }
+    gallery.removePhotos(ids)
+    emit('refresh')
+    $q.notify({
+      message:
+        photos.length === 1
+          ? 'Moved to Trash'
+          : `${photos.length} photos moved to Trash`,
+      color: 'dark',
+      actions: [
+        {
+          label: 'Undo',
+          color: 'white',
+          handler: async () => {
+            await ensureCsrf()
+            for (const photo of photos) {
+              await restorePhoto(photo)
+            }
+            emit('refresh')
+          }
+        }
+      ]
+    })
+  } catch (error) {
+    $q.notify({
+      message: apiErrorMessage(
+        error,
+        'The photos could not be moved to Trash.'
+      ),
+      color: 'dark'
+    })
     emit('refresh')
   }
 }

@@ -35,7 +35,7 @@
     </div>
 
     <div v-if="overlay" class="an-viewer__bar" @click.stop>
-      <button type="button" @click="share">
+      <button v-if="canShare" type="button" @click="shareOpen = true">
         <q-icon name="ios_share" />
         <span>Share</span>
       </button>
@@ -49,11 +49,16 @@
         <q-icon name="info" />
         <span>Info</span>
       </button>
-      <a :href="originalHref" target="_blank" rel="noreferrer">
+      <a
+        v-if="auth.canDownload"
+        :href="originalHref"
+        target="_blank"
+        rel="noreferrer"
+      >
         <q-icon name="download" />
         <span>Download</span>
       </a>
-      <button type="button" @click="remove">
+      <button v-if="canDelete" type="button" @click="remove">
         <q-icon name="delete" />
         <span>Delete</span>
       </button>
@@ -71,6 +76,12 @@
         <strong>Date</strong> {{ dateLabel }}
         <span v-if="sourceLabel" class="an-viewer__badge">{{
           sourceLabel
+        }}</span>
+      </p>
+      <p>
+        <strong>Visibility</strong>
+        <span class="an-viewer__badge">{{
+          visibilityLabel(photo?.visibility)
         }}</span>
       </p>
       <button
@@ -135,6 +146,12 @@
       @close="dateOpen = false"
       @save="saveDate"
     />
+    <ShareSheet
+      :open="shareOpen"
+      :photos="photo ? [photo] : []"
+      @close="shareOpen = false"
+      @saved="onShared"
+    />
   </div>
 </template>
 
@@ -142,8 +159,11 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useQuasar } from 'quasar'
 import DatePickerSheet from '@/components/DatePickerSheet.vue'
+import ShareSheet from '@/components/ShareSheet.vue'
 import { apiBaseUrl, apiErrorMessage, ensureCsrf } from '@/services/api'
 import { updatePhoto } from '@/services/photos'
+import { visibilityLabel } from '@/services/sharing'
+import { restorePhoto, trashPhoto } from '@/services/trash'
 import { useAuthStore } from '@/stores/auth'
 import { useGalleryStore } from '@/stores/gallery'
 import {
@@ -162,6 +182,7 @@ const overlay = ref(true)
 const infoOpen = ref(false)
 const editing = ref(false)
 const dateOpen = ref(false)
+const shareOpen = ref(false)
 const captionDraft = ref('')
 const storyDraft = ref('')
 const saveError = ref('')
@@ -181,6 +202,8 @@ const canEdit = computed(() => {
   if (auth.isAdmin) return true
   return String(photo.value.owner_id) === String(auth.user?.id)
 })
+const canShare = computed(() => canEdit.value && auth.canShare)
+const canDelete = computed(() => canEdit.value && auth.canDelete)
 const peopleLabel = computed(() => {
   const people = photo.value?.people
   if (!Array.isArray(people) || people.length === 0)
@@ -292,20 +315,40 @@ function toggleZoom() {
   scale.value = scale.value > 1 ? 1 : 2.2
 }
 
-function share() {
-  $q.notify({
-    message:
-      'Sharing stays inside the family archive. Public links are not part of the MVP.',
-    color: 'dark'
-  })
+function onShared({ photos }) {
+  for (const saved of photos || []) {
+    if (saved) gallery.replacePhoto(saved)
+  }
 }
 
-function remove() {
-  $q.notify({
-    message:
-      'Delete will move this photo to Trash when the trash API is wired.',
-    color: 'dark'
-  })
+async function remove() {
+  const current = photo.value
+  if (!current) return
+  try {
+    await ensureCsrf()
+    await trashPhoto(current)
+    gallery.removePhotos([photoId(current)])
+    $q.notify({
+      message: 'Moved to Trash',
+      color: 'dark',
+      actions: [
+        {
+          label: 'Undo',
+          color: 'white',
+          handler: async () => {
+            await ensureCsrf()
+            const restored = await restorePhoto(current)
+            if (restored) gallery.setPhotos([restored, ...gallery.photos])
+          }
+        }
+      ]
+    })
+  } catch (error) {
+    $q.notify({
+      message: apiErrorMessage(error, 'The photo could not be moved to Trash.'),
+      color: 'dark'
+    })
+  }
 }
 
 function onTouchStart(event) {
