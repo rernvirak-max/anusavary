@@ -1,19 +1,35 @@
 <template>
   <q-page class="an-gallery-page">
+    <div class="an-scope" role="tablist" aria-label="Library">
+      <button
+        type="button"
+        :class="{ 'is-on': scope === 'mine' }"
+        @click="setScope('mine')"
+      >
+        My photos
+      </button>
+      <button
+        type="button"
+        :class="{ 'is-on': scope === 'shared' }"
+        @click="setScope('shared')"
+      >
+        Shared with me
+      </button>
+    </div>
     <PhotoLibrary
       :photos="visibleItems"
       :loading="loading"
       :error="error"
-      empty-title="No photos in this library yet"
-      empty-body="Photos you own, and photos shared with you, will appear here in a dense grid grouped by date."
-      show-memories
+      :empty-title="emptyTitle"
+      :empty-body="emptyBody"
+      :show-memories="scope === 'mine'"
       @refresh="() => reload()"
       @load-more="loadMore"
       @retry="retry"
     >
       <template #empty-actions>
         <q-btn
-          v-if="auth.canUpload"
+          v-if="auth.canUpload && scope === 'mine'"
           color="primary"
           unelevated
           no-caps
@@ -26,8 +42,8 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import PhotoLibrary from '@/components/PhotoLibrary.vue'
 import { apiErrorMessage } from '@/services/api'
 import { listPhotos, retryPhoto } from '@/services/photos'
@@ -40,6 +56,7 @@ const auth = useAuthStore()
 const gallery = useGalleryStore()
 const uploads = useUploadStore()
 const route = useRoute()
+const router = useRouter()
 
 const items = ref([])
 const loading = ref(true)
@@ -47,6 +64,7 @@ const error = ref('')
 const page = ref(1)
 const hasMore = ref(false)
 const loadingMore = ref(false)
+const scope = ref(route.query.scope === 'shared' ? 'shared' : 'mine')
 let pollTimer = 0
 
 const visibleItems = computed(() => {
@@ -56,12 +74,31 @@ const visibleItems = computed(() => {
   return items.value
 })
 
+const emptyTitle = computed(() =>
+  scope.value === 'shared'
+    ? 'Nothing has been shared with you yet'
+    : 'No photos in this library yet'
+)
+const emptyBody = computed(() =>
+  scope.value === 'shared'
+    ? 'When a family member shares a photo with you, it will appear here.'
+    : 'Photos you own will appear here in a dense grid grouped by date.'
+)
+
+function setScope(next) {
+  scope.value = next
+  router.replace({
+    name: 'timeline',
+    query: { ...route.query, scope: next === 'shared' ? 'shared' : undefined }
+  })
+}
+
 async function reload(quiet = false) {
   if (!quiet) loading.value = true
   error.value = ''
   page.value = 1
   try {
-    const result = await listPhotos({ scope: 'all', page: 1 })
+    const result = await listPhotos({ scope: scope.value, page: 1 })
     items.value = result.photos
     hasMore.value = result.hasMore
     page.value = result.page
@@ -77,7 +114,10 @@ async function loadMore() {
   if (!hasMore.value || loadingMore.value || loading.value) return
   loadingMore.value = true
   try {
-    const result = await listPhotos({ scope: 'all', page: page.value + 1 })
+    const result = await listPhotos({
+      scope: scope.value,
+      page: page.value + 1
+    })
     const seen = new Set(
       items.value.map(photo => String(photo.uuid || photo.id))
     )
@@ -116,6 +156,8 @@ function pollProcessing() {
   if (waiting) reload(true)
 }
 
+watch(scope, () => reload())
+
 onMounted(() => {
   reload()
   pollTimer = window.setInterval(pollProcessing, 8000)
@@ -125,3 +167,36 @@ onUnmounted(() => {
   window.clearInterval(pollTimer)
 })
 </script>
+
+<style scoped>
+.an-scope {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin: 8px 16px 0;
+  padding: 4px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--an-line) 55%, transparent);
+}
+
+.an-scope button {
+  min-height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+}
+
+.an-scope button.is-on {
+  background: var(--an-surface);
+  box-shadow: var(--an-shadow);
+}
+
+@media (min-width: 1024px) {
+  .an-scope {
+    display: none;
+  }
+}
+</style>

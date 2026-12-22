@@ -9,7 +9,9 @@ function normalizeUser(payload) {
     id: user.id,
     name: user.name || user.email,
     email: user.email,
-    role: user.role
+    role: user.role,
+    privacy_notice_accepted_at: user.privacy_notice_accepted_at || null,
+    can: user.can && typeof user.can === 'object' ? user.can : {}
   }
 }
 
@@ -24,7 +26,18 @@ export const useAuthStore = defineStore('auth', {
     isAuthenticated: state => Boolean(state.user),
     isAdmin: state => state.user?.role === 'admin',
     canUpload: state =>
-      state.user?.role === 'admin' || state.user?.role === 'member',
+      state.user?.can?.upload ??
+      (state.user?.role === 'admin' || state.user?.role === 'member'),
+    canShare: state =>
+      state.user?.can?.share ??
+      (state.user?.role === 'admin' || state.user?.role === 'member'),
+    canDelete: state =>
+      state.user?.can?.delete ??
+      (state.user?.role === 'admin' || state.user?.role === 'member'),
+    canDownload: state =>
+      state.user?.can?.download ?? state.user?.role !== 'viewer',
+    needsPrivacyNotice: state =>
+      Boolean(state.user) && !state.user.privacy_notice_accepted_at,
     roleLabel: state => {
       if (state.user?.role === 'admin') return 'Admin'
       if (state.user?.role === 'member') return 'Member'

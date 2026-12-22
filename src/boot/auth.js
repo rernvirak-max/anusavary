@@ -11,7 +11,9 @@ export default defineBoot(async ({ router }) => {
     }
 
     if (to.meta.guest) {
-      if (auth.isAuthenticated) return { name: 'timeline' }
+      if (auth.isAuthenticated && to.name !== 'invite-accept') {
+        return { name: auth.needsPrivacyNotice ? 'privacy' : 'timeline' }
+      }
       return true
     }
 
@@ -20,6 +22,14 @@ export default defineBoot(async ({ router }) => {
         name: 'login',
         query: { redirect: to.fullPath }
       }
+    }
+
+    if (auth.needsPrivacyNotice && to.name !== 'privacy') {
+      return { name: 'privacy' }
+    }
+
+    if (!auth.needsPrivacyNotice && to.name === 'privacy') {
+      return { name: 'timeline' }
     }
 
     if (to.meta.requiresAdmin && !auth.isAdmin) {

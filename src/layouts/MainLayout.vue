@@ -204,7 +204,8 @@ const railWidth = computed(() => {
 
 const title = computed(() => {
   if (route.name === 'albums' || route.name === 'album-detail') return 'Albums'
-  if (route.name === 'shared') return 'Shared'
+  if (route.name === 'shared') return 'Shared with me'
+  if (route.query.scope === 'shared') return 'Shared with me'
   if (route.name === 'search') return 'Search'
   if (route.name === 'upload') return 'Upload'
   if (route.name === 'trash') return 'Trash'
@@ -241,10 +242,10 @@ const tabItems = computed(() => [
 ])
 
 const railItems = computed(() => [
-  { to: '/timeline', label: 'Photos', icon: 'photo_library' },
+  { to: '/timeline', label: 'My photos', icon: 'photo_library' },
   { to: '/search', label: 'Explore', icon: 'search' },
   { to: '/albums', label: 'Albums', icon: 'photo_album' },
-  { to: '/shared', label: 'Shared', icon: 'group' },
+  { to: '/shared', label: 'Shared with me', icon: 'group' },
   { to: '/timeline?view=favorites', label: 'Favorites', icon: 'favorite' },
   { to: '/trash', label: 'Trash', icon: 'delete' }
 ])
@@ -261,8 +262,15 @@ function railActive(item) {
   if (item.label === 'Favorites') {
     return route.path === '/timeline' && route.query.view === 'favorites'
   }
-  if (item.label === 'Photos') {
-    return route.path === '/timeline' && route.query.view !== 'favorites'
+  if (item.label === 'My photos') {
+    return (
+      route.path === '/timeline' &&
+      route.query.view !== 'favorites' &&
+      route.query.scope !== 'shared'
+    )
+  }
+  if (item.label === 'Shared with me') {
+    return route.path === '/shared' || route.query.scope === 'shared'
   }
   if (item.label === 'Explore') return route.path === '/search'
   if (item.label === 'Albums') return route.path.startsWith('/albums')
