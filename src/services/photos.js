@@ -1,0 +1,70 @@
+import { api, apiBaseUrl, unwrapList, unwrapRecord } from '@/services/api'
+
+const SCOPES = new Set(['mine', 'shared', 'all'])
+
+export function photoRouteId(photo) {
+  return String(photo?.uuid || photo?.id || '')
+}
+
+export function variantUrl(photo, variant) {
+  const id = photoRouteId(photo)
+  if (!id) return ''
+  return `${apiBaseUrl}/api/photos/${id}/${variant}`
+}
+
+export function normalizePhoto(raw) {
+  if (!raw || typeof raw !== 'object') return null
+  const id = photoRouteId(raw)
+  const status = String(
+    raw.processing_status || raw.processingStatus || raw.status || 'ready'
+  ).toLowerCase()
+  return {
+    ...raw,
+    id: raw.id ?? id,
+    uuid: raw.uuid || id,
+    processing_status: status,
+    thumb_url:
+      raw.thumb_url || raw.thumbUrl || (id ? variantUrl(raw, 'thumb') : ''),
+    web_url: raw.web_url || raw.webUrl || (id ? variantUrl(raw, 'web') : ''),
+    owner_id: raw.owner_id ?? raw.ownerId ?? raw.owner?.id ?? null,
+    uploaded_by: raw.uploaded_by ?? raw.uploadedBy ?? null
+  }
+}
+
+export function normalizePhotoPage(payload) {
+  const rows = unwrapList(payload).map(normalizePhoto).filter(Boolean)
+  const meta =
+    payload?.meta && typeof payload.meta === 'object' ? payload.meta : payload
+  const page = Number(meta?.current_page || meta?.page || 1)
+  const last = Number(meta?.last_page || meta?.lastPage || 0)
+  const nextUrl = meta?.next_page_url || payload?.links?.next || ''
+  const hasMore = Boolean(nextUrl) || (last > 0 && page < last)
+  return { photos: rows, page, hasMore }
+}
+
+export async function listPhotos({
+  scope = 'all',
+  page = 1,
+  perPage = 60,
+  q
+} = {}) {
+  const { data } = await api.get('/api/photos', {
+    params: {
+      scope: SCOPES.has(scope) ? scope : 'all',
+      page,
+      per_page: perPage,
+      q: q || undefined
+    }
+  })
+  return normalizePhotoPage(data)
+}
+
+export async function getPhoto(id) {
+  const { data } = await api.get(`/api/photos/${id}`)
+  return normalizePhoto(unwrapRecord(data))
+}
+
+export async function retryPhoto(id) {
+  const { data } = await api.post(`/api/photos/${id}/retry`)
+  return normalizePhoto(unwrapRecord(data))
+}

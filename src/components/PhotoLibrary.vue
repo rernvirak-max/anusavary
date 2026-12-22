@@ -109,10 +109,13 @@
               :label="item.photo.caption || item.photo.original_name || 'Photo'"
               :selecting="gallery.selecting"
               :selected="gallery.isSelected(item.photo)"
+              :placeholder="placeholderFor(item.photo)"
+              :can-retry="canRetry(item.photo)"
               @open="event => onOpen(item.photo, event)"
               @check="event => onCheck(item.photo, event)"
               @longpress="gallery.startSelect(item.photo)"
               @dragenter="onDragEnter(item.photo)"
+              @retry="emit('retry', item.photo)"
             />
           </div>
         </div>
@@ -128,10 +131,13 @@
             :label="photo.caption || photo.original_name || 'Photo'"
             :selecting="gallery.selecting"
             :selected="gallery.isSelected(photo)"
+            :placeholder="placeholderFor(photo)"
+            :can-retry="canRetry(photo)"
             @open="event => onOpen(photo, event)"
             @check="event => onCheck(photo, event)"
             @longpress="gallery.startSelect(photo)"
             @dragenter="onDragEnter(photo)"
+            @retry="emit('retry', photo)"
           />
         </div>
       </section>
@@ -178,6 +184,7 @@ import AppEmptyState from '@/components/AppEmptyState.vue'
 import PhotoCell from '@/components/PhotoCell.vue'
 import PhotoGridSkeleton from '@/components/PhotoGridSkeleton.vue'
 import PhotoViewer from '@/components/PhotoViewer.vue'
+import { useAuthStore } from '@/stores/auth'
 import { useGalleryStore } from '@/stores/gallery'
 import {
   columnsForDensity,
@@ -185,6 +192,8 @@ import {
   justifyRows,
   memoryCards,
   photoId,
+  photoNeedsPlaceholder,
+  photoProcessing,
   photoThumb
 } from '@/utils/photos'
 
@@ -201,9 +210,10 @@ const props = defineProps({
   showMemories: { type: Boolean, default: false }
 })
 
-const emit = defineEmits(['refresh'])
+const emit = defineEmits(['refresh', 'load-more', 'retry'])
 
 const $q = useQuasar()
+const auth = useAuthStore()
 const gallery = useGalleryStore()
 const refreshing = ref(false)
 const pullDistance = ref(0)
@@ -369,9 +379,25 @@ function onScrubMove(event) {
   headers[index]?.scrollIntoView({ block: 'start' })
 }
 
+function placeholderFor(photo) {
+  if (!photoNeedsPlaceholder(photo)) return ''
+  const status = photoProcessing(photo)
+  if (status === 'failed') return 'Processing failed'
+  if (status === 'processing') return 'Processing'
+  return 'Waiting to process'
+}
+
+function canRetry(photo) {
+  if (photoProcessing(photo) !== 'failed') return false
+  if (auth.isAdmin) return true
+  const owner = photo.owner_id ?? photo.uploaded_by
+  return owner != null && String(owner) === String(auth.user?.id)
+}
+
 function onScroll() {
   if (window.innerHeight + window.scrollY > document.body.offsetHeight - 800) {
     renderLimit.value += 40
+    emit('load-more')
   }
 }
 

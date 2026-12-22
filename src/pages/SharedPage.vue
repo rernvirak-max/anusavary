@@ -12,11 +12,28 @@
 </template>
 
 <script setup>
+import { onMounted, ref } from 'vue'
 import PhotoLibrary from '@/components/PhotoLibrary.vue'
-import { getJson, useArchiveList } from '@/composables/useArchiveList'
+import { apiErrorMessage } from '@/services/api'
+import { listPhotos } from '@/services/photos'
 
-const { items, loading, error, load } = useArchiveList(
-  () => getJson('/api/photos', { scope: 'shared' }),
-  'Shared photos could not be loaded.'
-)
+const items = ref([])
+const loading = ref(true)
+const error = ref('')
+
+async function load() {
+  loading.value = true
+  error.value = ''
+  try {
+    const result = await listPhotos({ scope: 'shared' })
+    items.value = result.photos
+  } catch (err) {
+    items.value = []
+    error.value = apiErrorMessage(err, 'Shared photos could not be loaded.')
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(load)
 </script>

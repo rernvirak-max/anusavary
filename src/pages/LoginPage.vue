@@ -95,8 +95,10 @@ import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ThemeToggle from '@/components/ThemeToggle.vue'
 import { useAuthStore } from '@/stores/auth'
+import { useUploadStore } from '@/stores/uploads'
 
 const auth = useAuthStore()
+const uploads = useUploadStore()
 const router = useRouter()
 const route = useRoute()
 
@@ -118,6 +120,7 @@ async function onSubmit() {
       typeof route.query.redirect === 'string'
         ? route.query.redirect
         : '/timeline'
+    uploads.resumeAfterSignIn()
     await router.replace(redirect)
   } catch (err) {
     error.value = err.message

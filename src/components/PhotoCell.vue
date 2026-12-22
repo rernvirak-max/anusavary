@@ -18,12 +18,23 @@
     @pointerenter="onPointerEnter"
   >
     <img
-      v-if="src && visible"
+      v-if="src && visible && !placeholder"
       class="an-cell__image"
       :src="src"
       :alt="label"
       loading="lazy"
     />
+    <span v-else-if="placeholder" class="an-cell__pending">
+      {{ placeholder }}
+      <button
+        v-if="canRetry"
+        type="button"
+        class="an-cell__retry"
+        @click.stop="emit('retry')"
+      >
+        Retry
+      </button>
+    </span>
     <span v-else-if="!src" class="an-cell__pending">No preview yet</span>
     <span v-else class="an-skeleton an-cell__pending" />
     <span class="an-cell__shade" />
@@ -48,10 +59,12 @@ const props = defineProps({
   selected: { type: Boolean, default: false },
   justified: { type: Boolean, default: false },
   widthPx: { type: Number, default: 0 },
-  heightPx: { type: Number, default: 0 }
+  heightPx: { type: Number, default: 0 },
+  placeholder: { type: String, default: '' },
+  canRetry: { type: Boolean, default: false }
 })
 
-const emit = defineEmits(['open', 'longpress', 'dragenter', 'check'])
+const emit = defineEmits(['open', 'longpress', 'dragenter', 'check', 'retry'])
 
 const visible = ref(false)
 const root = ref(null)
@@ -144,9 +157,20 @@ onUnmounted(() => {
 .an-cell__pending {
   display: grid;
   place-items: center;
+  gap: 6px;
   font-size: 0.65rem;
   padding: 4px;
   text-align: center;
+}
+
+.an-cell__retry {
+  min-height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--an-terracotta);
+  color: white;
+  font: inherit;
 }
 
 .an-cell__shade {

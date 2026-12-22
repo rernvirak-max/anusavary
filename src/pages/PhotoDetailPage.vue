@@ -15,7 +15,8 @@
 import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import PhotoLibrary from '@/components/PhotoLibrary.vue'
-import { api, apiErrorMessage, unwrapRecord } from '@/services/api'
+import { apiErrorMessage } from '@/services/api'
+import { getPhoto } from '@/services/photos'
 import { useGalleryStore } from '@/stores/gallery'
 
 const route = useRoute()
@@ -28,8 +29,7 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    const { data } = await api.get(`/api/photos/${route.params.photoId}`)
-    const photo = unwrapRecord(data)
+    const photo = await getPhoto(route.params.photoId)
     photos.value = photo ? [photo] : []
     if (photo) {
       gallery.setPhotos(photos.value)

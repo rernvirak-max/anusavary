@@ -25,7 +25,7 @@
             no-caps
             icon="upload"
             label="Upload"
-            to="/upload"
+            @click="pickPhotos"
           />
           <button
             type="button"
@@ -116,7 +116,7 @@
       unelevated
       icon="add"
       aria-label="Upload photos"
-      to="/upload"
+      @click="pickPhotos"
     />
 
     <q-footer
@@ -149,6 +149,16 @@
       </div>
     </div>
 
+    <input
+      ref="fileInput"
+      class="an-file-input"
+      type="file"
+      accept="image/jpeg,image/png,image/heic,image/heif,image/tiff,image/webp,.jpg,.jpeg,.png,.heic,.heif,.tif,.tiff,.webp"
+      multiple
+      @change="onPicked"
+    />
+    <UploadSheet @pick="pickPhotos" />
+    <UploadProgressPill />
     <ProfileSheet :open="profileOpen" @close="profileOpen = false" />
   </q-layout>
 </template>
@@ -158,9 +168,12 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useQuasar } from 'quasar'
 import { useRoute, useRouter } from 'vue-router'
 import ProfileSheet from '@/components/ProfileSheet.vue'
+import UploadProgressPill from '@/components/UploadProgressPill.vue'
+import UploadSheet from '@/components/UploadSheet.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useDropStore } from '@/stores/drop'
 import { useGalleryStore } from '@/stores/gallery'
+import { useUploadStore } from '@/stores/uploads'
 
 const $q = useQuasar()
 const route = useRoute()
@@ -168,6 +181,8 @@ const router = useRouter()
 const auth = useAuthStore()
 const gallery = useGalleryStore()
 const drop = useDropStore()
+const uploads = useUploadStore()
+const fileInput = ref(null)
 
 const collapsed = ref(false)
 const profileOpen = ref(false)
@@ -269,15 +284,26 @@ function onDragLeave() {
   if (dragDepth === 0) drop.setActive(false)
 }
 
+function pickPhotos() {
+  fileInput.value?.click()
+}
+
+function onPicked(event) {
+  uploads.addFiles(event.target.files || [])
+  event.target.value = ''
+}
+
 function onDrop(event) {
   if (!auth.canUpload) return
   event.preventDefault()
   dragDepth = 0
-  drop.queue(event.dataTransfer.files)
-  router.push({ name: 'upload' })
+  drop.setActive(false)
+  uploads.addFiles(event.dataTransfer.files)
 }
 
 onMounted(() => {
+  const pending = drop.take()
+  if (pending.length) uploads.addFiles(pending)
   window.addEventListener('scroll', onScroll, { passive: true })
   window.addEventListener('dragenter', onDragEnter)
   window.addEventListener('dragover', onDragOver)
@@ -538,5 +564,9 @@ onUnmounted(() => {
 
 .an-drop-overlay__card h2 {
   margin: 10px 0 6px;
+}
+
+.an-file-input {
+  display: none;
 }
 </style>
