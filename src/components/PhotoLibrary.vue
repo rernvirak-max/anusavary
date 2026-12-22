@@ -9,7 +9,7 @@
       {{ refreshing ? 'Refreshing…' : 'Pull to refresh' }}
     </div>
 
-    <section v-if="showMemories && !loading" class="an-memories">
+    <section v-if="false && showMemories && !loading" class="an-memories">
       <div class="an-memories__head">
         <h2 class="an-display">Memories</h2>
         <p class="an-muted">On this day and recent months</p>
@@ -41,21 +41,6 @@
       />
     </section>
 
-    <div class="an-library__toolbar">
-      <div class="an-density" role="tablist" aria-label="Grid density">
-        <button
-          v-for="option in densityOptions"
-          :key="option.value"
-          type="button"
-          class="an-density__btn"
-          :class="{ 'an-density__btn--on': gallery.density === option.value }"
-          @click="gallery.density = option.value"
-        >
-          {{ option.label }}
-        </button>
-      </div>
-    </div>
-
     <PhotoGridSkeleton v-if="loading" :columns="columns" />
     <AppEmptyState
       v-else-if="error"
@@ -84,51 +69,53 @@
     </AppEmptyState>
 
     <div v-else class="an-library__body">
-      <section
-        v-for="group in groups"
-        :key="group.key"
-        class="an-library__group"
+      <div
+        v-if="gallery.density === 'years' || gallery.density === 'months'"
+        class="an-cover-grid"
+        :style="{
+          gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`
+        }"
       >
-        <h2 class="an-library__header an-display">
-          {{ group.label }}
-          <small>{{ group.subtitle }}</small>
-        </h2>
-        <div v-if="isDesktop" class="an-justified">
-          <div
-            v-for="(row, rowIndex) in justifiedRows(group.photos)"
-            :key="`${group.key}-${rowIndex}`"
-            class="an-justified__row"
-          >
-            <PhotoCell
-              v-for="item in row"
-              :key="photoId(item.photo)"
-              justified
-              :width-px="item.width"
-              :height-px="item.height"
-              :src="photoThumb(item.photo)"
-              :label="item.photo.caption || item.photo.original_name || 'Photo'"
-              :selecting="gallery.selecting"
-              :selected="gallery.isSelected(item.photo)"
-              :placeholder="placeholderFor(item.photo)"
-              :can-retry="canRetry(item.photo)"
-              @open="event => onOpen(item.photo, event)"
-              @check="event => onCheck(item.photo, event)"
-              @longpress="gallery.startSelect(item.photo)"
-              @dragenter="onDragEnter(item.photo)"
-              @retry="emit('retry', item.photo)"
-            />
-          </div>
-        </div>
-        <div
-          v-else
-          class="an-dense-grid"
-          :class="`an-dense-grid--${gallery.density}`"
+        <button
+          v-for="group in groups"
+          :key="group.key"
+          type="button"
+          class="an-cover"
+          @click="group.cover && onOpen(group.cover)"
         >
+          <img
+            v-if="group.cover && photoThumb(group.cover)"
+            :src="photoThumb(group.cover)"
+            :alt="group.label"
+          />
+          <span v-else class="an-cover__empty">{{ group.label }}</span>
+          <strong>{{ group.label }}</strong>
+        </button>
+      </div>
+      <div
+        v-else
+        class="an-dense-grid"
+        :style="{
+          gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`
+        }"
+      >
+        <template v-for="group in groups" :key="group.key">
+          <h2
+            v-if="showDateHeaders"
+            class="an-library__header"
+            :style="{ gridColumn: '1 / -1' }"
+          >
+            {{ group.label }}
+          </h2>
           <PhotoCell
             v-for="photo in visiblePhotos(group.photos)"
             :key="photoId(photo)"
             :src="photoThumb(photo)"
             :label="photo.caption || photo.original_name || 'Photo'"
+            :around="
+              Boolean(photo.date_approximate) ||
+              photo.date_precision === 'circa'
+            "
             :selecting="gallery.selecting"
             :selected="gallery.isSelected(photo)"
             :placeholder="placeholderFor(photo)"
@@ -139,8 +126,9 @@
             @dragenter="onDragEnter(photo)"
             @retry="emit('retry', photo)"
           />
-        </div>
-      </section>
+        </template>
+      </div>
+      <p class="an-library__count">{{ librarySummaryLine(photos) }}</p>
 
       <aside
         class="an-scrubber"
@@ -152,6 +140,24 @@
           scrubLabel
         }}</span>
       </aside>
+    </div>
+
+    <div
+      v-if="showDensity && !gallery.selecting && photos.length"
+      class="an-density"
+      role="tablist"
+      aria-label="Grid density"
+    >
+      <button
+        v-for="option in densityOptions"
+        :key="option.value"
+        type="button"
+        class="an-density__btn"
+        :class="{ 'an-density__btn--on': gallery.density === option.value }"
+        @click="gallery.density = option.value"
+      >
+        {{ option.label }}
+      </button>
     </div>
 
     <div v-if="gallery.selecting" class="an-selectbar">
@@ -180,7 +186,7 @@
         <button
           v-if="auth.canDownload"
           type="button"
-          @click="notifySoon('Download')"
+          @click="downloadSelection"
         >
           Download
         </button>
@@ -222,16 +228,22 @@ import AppEmptyState from '@/components/AppEmptyState.vue'
 import PhotoCell from '@/components/PhotoCell.vue'
 import PhotoGridSkeleton from '@/components/PhotoGridSkeleton.vue'
 import PhotoViewer from '@/components/PhotoViewer.vue'
-import { apiErrorMessage, ensureCsrf } from '@/services/api'
+import { apiBaseUrl, apiErrorMessage, ensureCsrf } from '@/services/api'
 import { bulkUpdatePhotos } from '@/services/photos'
 import { restorePhoto, trashPhoto } from '@/services/trash'
+import {
+  getZipDownload,
+  startZipDownload,
+  zipTooLargeMessage
+} from '@/services/downloads'
 import { dateOptimistic, datePayload } from '@/utils/photos'
 import { useAuthStore } from '@/stores/auth'
 import { useGalleryStore } from '@/stores/gallery'
 import {
   columnsForDensity,
   groupPhotos,
-  justifyRows,
+  isApproximateDate,
+  librarySummaryLine,
   memoryCards,
   photoId,
   photoNeedsPlaceholder,
@@ -249,7 +261,10 @@ const props = defineProps({
     default:
       'Photos you can see will appear here in a dense grid, grouped by date.'
   },
-  showMemories: { type: Boolean, default: false }
+  showMemories: { type: Boolean, default: false },
+  showDensity: { type: Boolean, default: false },
+  showDateHeaders: { type: Boolean, default: true },
+  summary: { type: Object, default: null }
 })
 
 const emit = defineEmits(['refresh', 'load-more', 'retry'])
@@ -293,16 +308,37 @@ const canDeleteSelection = computed(
 const densityOptions = [
   { label: 'Years', value: 'years' },
   { label: 'Months', value: 'months' },
-  { label: 'Days', value: 'days' }
+  { label: 'Days', value: 'days' },
+  { label: 'All', value: 'all' }
 ]
 
 const columns = computed(() =>
   columnsForDensity(gallery.density, $q.screen.width)
 )
-const groups = computed(() => groupPhotos(props.photos, gallery.density))
+const groups = computed(() => {
+  const rows = groupPhotos(props.photos, gallery.density)
+  if (!props.summary) return rows
+  return rows.map(group => {
+    const year = props.summary.years?.find(
+      item => String(item.year) === String(group.key)
+    )
+    const count =
+      group.key === 'Undated'
+        ? props.summary.undated
+        : year?.count || group.count
+    return {
+      ...group,
+      count,
+      subtitle: [
+        group.places?.size ? [...group.places].slice(0, 2).join(', ') : '',
+        count === 1 ? '1 photo' : `${count} photos`
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    }
+  })
+})
 const memories = computed(() => memoryCards(props.photos))
-const isDesktop = computed(() => $q.screen.width >= 1024)
-const gridWidth = ref(960)
 let lastIndex = -1
 let dragSelecting = false
 
@@ -311,7 +347,6 @@ watch(
   photos => {
     gallery.setPhotos(photos)
     renderLimit.value = 80
-    measureGrid()
   },
   { immediate: true }
 )
@@ -370,10 +405,6 @@ function onDragEnter(photo) {
     gallery.selecting = true
     gallery.selectId(gallery.photoKey(photo))
   }
-}
-
-function justifiedRows(photos) {
-  return justifyRows(visiblePhotos(photos), gridWidth.value)
 }
 
 async function saveBulkDate(draft) {
@@ -467,6 +498,58 @@ async function deleteSelection() {
   }
 }
 
+async function downloadSelection() {
+  const ids = selectedPhotos.value.map(photo => photoId(photo))
+  if (!ids.length) return
+  const notice = $q.notify({
+    message: 'Preparing download…',
+    color: 'dark',
+    timeout: 0
+  })
+  try {
+    await ensureCsrf()
+    const started = await startZipDownload(ids)
+    const id = started?.id
+    if (!id) throw new Error('Download could not be started.')
+    let current = started
+    while (current?.status !== 'ready') {
+      if (current?.status === 'failed') {
+        throw new Error(
+          current.message || 'The download could not be prepared.'
+        )
+      }
+      await new Promise(resolve => window.setTimeout(resolve, 2000))
+      current = await getZipDownload(id)
+      const skipped = Number(current?.skipped || current?.skipped_count || 0)
+      notice({
+        message: skipped
+          ? `Preparing download… ${skipped} skipped`
+          : 'Preparing download…'
+      })
+    }
+    const skipped = Number(current?.skipped || current?.skipped_count || 0)
+    notice({
+      message: skipped
+        ? `Download ready. ${skipped} photo${skipped === 1 ? '' : 's'} skipped.`
+        : 'Download ready.',
+      timeout: 2500
+    })
+    if (current.download_url) {
+      const href = String(current.download_url).startsWith('http')
+        ? current.download_url
+        : `${apiBaseUrl}${current.download_url}`
+      window.open(href, '_blank')
+    }
+  } catch (error) {
+    notice({
+      message:
+        zipTooLargeMessage(error) ||
+        apiErrorMessage(error, 'The download could not be prepared.'),
+      timeout: 4000
+    })
+  }
+}
+
 function notifySoon(action) {
   $q.notify({
     message: `${action} will use the archive API when that slice is wired.`,
@@ -512,7 +595,7 @@ function pinchDistance(event) {
 }
 
 function bumpDensity(direction) {
-  const order = ['years', 'months', 'days']
+  const order = ['years', 'months', 'days', 'all']
   const index = order.indexOf(gallery.density)
   const next = order[Math.min(order.length - 1, Math.max(0, index + direction))]
   gallery.density = next
@@ -559,11 +642,6 @@ function onScroll() {
   }
 }
 
-function measureGrid() {
-  const node = document.querySelector('.an-library__body')
-  if (node) gridWidth.value = Math.max(320, node.clientWidth - 8)
-}
-
 function onPointerDown() {
   dragSelecting = true
 }
@@ -574,14 +652,11 @@ function onPointerUp() {
 
 onMounted(() => {
   window.addEventListener('scroll', onScroll, { passive: true })
-  window.addEventListener('resize', measureGrid)
   window.addEventListener('pointerdown', onPointerDown)
   window.addEventListener('pointerup', onPointerUp)
-  measureGrid()
 })
 onUnmounted(() => {
   window.removeEventListener('scroll', onScroll)
-  window.removeEventListener('resize', measureGrid)
   window.removeEventListener('pointerdown', onPointerDown)
   window.removeEventListener('pointerup', onPointerUp)
 })
@@ -600,28 +675,35 @@ onUnmounted(() => {
   font-size: 0.85rem;
 }
 
-.an-library__toolbar {
-  padding: 4px 12px 8px;
-}
-
 .an-density {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--an-tabbar) + 28px);
+  z-index: 15;
   display: flex;
-  gap: 6px;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--an-fill) 78%, transparent);
+  backdrop-filter: blur(18px) saturate(1.4);
+  transform: translateX(-50%);
 }
 
 .an-density__btn {
   border: 0;
   background: transparent;
-  color: var(--an-muted);
-  min-height: 36px;
-  padding: 0 10px;
+  color: var(--an-ink);
+  min-height: 32px;
+  padding: 0 12px;
   border-radius: 999px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .an-density__btn--on {
-  background: color-mix(in srgb, var(--an-terracotta) 16%, transparent);
-  color: var(--an-terracotta);
-  font-weight: 600;
+  background: var(--an-paper);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
 }
 
 .an-memories {
@@ -691,80 +773,66 @@ onUnmounted(() => {
   position: sticky;
   top: var(--an-topbar);
   z-index: 2;
-  display: grid;
-  gap: 2px;
   margin: 0;
-  padding: 14px 16px 10px;
-  background: color-mix(in srgb, var(--an-paper) 92%, transparent);
-  font-size: 1.35rem;
+  padding: 10px 12px 6px;
+  background: color-mix(in srgb, var(--an-paper) 72%, transparent);
+  backdrop-filter: blur(16px) saturate(1.4);
+  font-size: 15px;
+  font-weight: 700;
 }
 
-.an-library__header small {
-  font-family: var(--an-font-body);
-  font-size: 0.82rem;
-  font-weight: 400;
+.an-dense-grid,
+.an-cover-grid {
+  display: grid;
+  gap: 1px;
+  padding: 0;
+}
+
+.an-cover-grid {
+  gap: 12px;
+  padding: 8px 12px 0;
+}
+
+.an-cover {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 12px;
+  background: var(--an-fill);
+  color: white;
+  text-align: left;
+  transition: transform 0.12s ease;
+}
+
+.an-cover:active {
+  transform: scale(0.98);
+}
+
+.an-cover img,
+.an-cover__empty {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.an-cover strong {
+  position: absolute;
+  left: 14px;
+  bottom: 12px;
+  font-size: 28px;
+  font-weight: 700;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.45);
+}
+
+.an-library__count {
+  margin: 18px 16px 8px;
   color: var(--an-muted);
-}
-
-.an-dense-grid {
-  padding: 0 4px;
-  transition: gap 0.2s ease;
-}
-
-.an-justified {
-  display: grid;
-  gap: 4px;
-  padding: 0 8px 12px;
-}
-
-.an-justified__row {
-  display: flex;
-  gap: 4px;
-}
-
-.an-dense-grid {
-  display: grid;
-  gap: 2px;
-}
-
-.an-dense-grid--days {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
-.an-dense-grid--months {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.an-dense-grid--years {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-@media (min-width: 820px) {
-  .an-dense-grid--days {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-
-  .an-dense-grid--months {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-
-  .an-dense-grid--years {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-@media (min-width: 1440px) {
-  .an-dense-grid--days {
-    grid-template-columns: repeat(8, minmax(0, 1fr));
-  }
-
-  .an-dense-grid--months {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-
-  .an-dense-grid--years {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
+  font-size: 13px;
+  text-align: center;
 }
 
 .an-scrubber {
@@ -797,8 +865,9 @@ onUnmounted(() => {
   display: grid;
   gap: 8px;
   padding: 10px 12px calc(10px + var(--an-safe-bottom));
-  background: var(--an-surface);
-  border-top: 1px solid var(--an-line);
+  background: var(--an-glass);
+  border-top: 0.5px solid var(--an-line);
+  backdrop-filter: blur(22px) saturate(1.4);
 }
 
 .an-selectbar__actions {
@@ -817,7 +886,12 @@ onUnmounted(() => {
   min-height: 44px;
   border: 0;
   background: transparent;
-  color: var(--an-ink);
+  color: var(--an-blue);
+  font: inherit;
+}
+
+.an-selectbar__actions button:last-child {
+  color: var(--an-red);
 }
 
 .an-selectbar__actions {
@@ -839,9 +913,15 @@ onUnmounted(() => {
   color: var(--an-paper);
 }
 
+@media (min-width: 820px) {
+  .an-density {
+    bottom: 16px;
+  }
+}
+
 @media (min-width: 1024px) {
   .an-selectbar {
-    left: 92px;
+    left: 248px;
   }
 }
 </style>

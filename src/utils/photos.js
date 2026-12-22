@@ -27,6 +27,50 @@ export function photoDate(photo) {
   return photo?.taken_start || photo?.takenStart || photo?.date || ''
 }
 
+export function isApproximateDate(photo) {
+  const precision = photo?.date_precision
+  return (
+    Boolean(photo?.date_approximate) ||
+    ['circa', 'decade', 'year', 'month'].includes(precision)
+  )
+}
+
+export function photoYear(photo) {
+  if (photo?.date_precision === 'unknown') return null
+  const raw = photoDate(photo)
+  if (!raw) return null
+  const date = new Date(raw)
+  if (Number.isNaN(date.getTime())) return null
+  const year = date.getFullYear()
+  return photo?.date_precision === 'circa' ? year + 1 : year
+}
+
+export function photoSortTime(photo) {
+  const year = photoYear(photo)
+  if (year == null) return null
+  const raw = photoDate(photo)
+  const date = new Date(raw)
+  if (photo?.date_precision === 'circa' && !Number.isNaN(date.getTime())) {
+    return Date.UTC(year, date.getMonth(), date.getDate())
+  }
+  const time = date.getTime()
+  return Number.isNaN(time) ? Date.UTC(year, 0, 1) : time
+}
+
+export function sortPhotosNewest(photos) {
+  return [...photos].sort((a, b) => {
+    const at = photoSortTime(a)
+    const bt = photoSortTime(b)
+    if (at == null && bt == null) return 0
+    if (at == null) return 1
+    if (bt == null) return -1
+    if (bt !== at) return bt - at
+    const aApprox = isApproximateDate(a) ? 1 : 0
+    const bApprox = isApproximateDate(b) ? 1 : 0
+    return aApprox - bApprox
+  })
+}
+
 const MONTHS = [
   'Jan',
   'Feb',
@@ -155,9 +199,9 @@ export function dateOptimistic(draft) {
 
 export function photoDateLabel(photo) {
   if (photo?.date_label) return photo.date_label
-  if (photo?.date_precision === 'unknown') return 'Unknown date'
+  if (photo?.date_precision === 'unknown') return 'Undated'
   const raw = photoDate(photo)
-  if (!raw) return 'Unknown date'
+  if (!raw) return 'Undated'
   const date = new Date(raw)
   if (Number.isNaN(date.getTime())) return String(raw)
   const label = date.toLocaleDateString(undefined, {
@@ -177,23 +221,24 @@ export function dateSourceLabel(photo) {
 function groupKey(photo, density) {
   const precision = photo?.date_precision
   if (precision === 'unknown' || (!photoDate(photo) && !photo?.date_label)) {
-    return 'Unknown date'
+    return 'Undated'
   }
-  if (
-    photo?.date_approximate ||
-    precision === 'circa' ||
-    precision === 'decade' ||
-    precision === 'year' ||
-    precision === 'month'
-  ) {
-    return photoDateLabel(photo)
-  }
+  const year = photoYear(photo)
+  if (year == null) return 'Undated'
+  if (density === 'years') return String(year)
+  if (isApproximateDate(photo) && precision !== 'month') return String(year)
   const raw = photoDate(photo)
   const date = new Date(raw)
-  if (Number.isNaN(date.getTime())) return photoDateLabel(photo)
-  if (density === 'years') return String(date.getFullYear())
-  if (density === 'months') {
+  if (Number.isNaN(date.getTime())) return String(year)
+  if (density === 'months' || precision === 'month') {
     return date.toLocaleDateString(undefined, {
+      month: 'long',
+      year: 'numeric'
+    })
+  }
+  if (density === 'all') {
+    return date.toLocaleDateString(undefined, {
+      day: 'numeric',
       month: 'long',
       year: 'numeric'
     })
@@ -209,10 +254,16 @@ function groupKey(photo, density) {
 export function groupPhotos(photos, density) {
   const groups = []
   const index = new Map()
-  for (const photo of photos) {
+  for (const photo of sortPhotosNewest(photos)) {
     const key = groupKey(photo, density)
     if (!index.has(key)) {
-      const group = { key, label: key, photos: [], places: new Set() }
+      const group = {
+        key,
+        label: key,
+        photos: [],
+        places: new Set(),
+        sortTime: photoSortTime(photo) || 0
+      }
       index.set(key, group)
       groups.push(group)
     }
@@ -222,13 +273,15 @@ export function groupPhotos(photos, density) {
     if (place) group.places.add(place)
   }
   groups.sort((a, b) => {
-    if (a.key === 'Unknown date') return 1
-    if (b.key === 'Unknown date') return -1
-    return 0
+    if (a.key === 'Undated') return 1
+    if (b.key === 'Undated') return -1
+    return b.sortTime - a.sortTime
   })
   return groups.map(group => ({
     ...group,
+    photos: sortPhotosNewest(group.photos),
     count: group.photos.length,
+    cover: group.photos[0] || null,
     subtitle: [
       group.places.size ? [...group.places].slice(0, 2).join(', ') : '',
       group.photos.length === 1 ? '1 photo' : `${group.photos.length} photos`
@@ -236,6 +289,18 @@ export function groupPhotos(photos, density) {
       .filter(Boolean)
       .join(' · ')
   }))
+}
+
+export function librarySummaryLine(photos) {
+  const years = photos.map(photoYear).filter(year => year != null)
+  const count = photos.length
+  const noun = count === 1 ? 'Photo' : 'Photos'
+  if (!years.length) return `${count} ${noun}`
+  const min = Math.min(...years)
+  const max = Math.max(...years)
+  return min === max
+    ? `${count} ${noun}, ${min}`
+    : `${count} ${noun}, ${min}–${max}`
 }
 
 export function memoryCards(photos) {
@@ -318,13 +383,14 @@ export function justifyRows(
 }
 
 export function columnsForDensity(density, width) {
-  if (density === 'years') return width >= 1024 ? 4 : 2
+  if (density === 'years') return 1
   if (density === 'months') {
-    if (width >= 1440) return 6
-    if (width >= 820) return 5
-    return 3
+    if (width >= 1024) return 3
+    if (width >= 820) return 2
+    return 1
   }
   if (width >= 1440) return 8
-  if (width >= 820) return 6
-  return 4
+  if (width >= 1024) return 6
+  if (width >= 820) return 5
+  return 3
 }

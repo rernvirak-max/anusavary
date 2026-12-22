@@ -1,12 +1,11 @@
 <template>
   <q-page class="an-gallery-page an-page an-family">
-    <AppPageHeader
-      eyebrow="Admin"
-      title="Family"
-      description="Invite relatives, set roles, and review pending invites. New invites default to Member."
-    />
+    <p class="an-muted an-family-lead">
+      Invite relatives, set roles, and review pending invites. New invites
+      default to Member.
+    </p>
 
-    <section class="an-surface an-family-card">
+    <section class="an-family-card">
       <h2>Create an invite</h2>
       <p class="an-muted">
         The link works once. If you do not choose a role, the person joins as a
@@ -68,27 +67,34 @@
         title="No family members to show yet"
         body="Signed-in family members and their roles will be listed here."
       />
-      <ul v-else class="an-family-list">
+      <ul v-else class="an-family-list an-group">
         <li v-for="member in members" :key="member.id">
           <div>
             <strong>{{ member.name }}</strong>
             <small>{{ member.email }}</small>
           </div>
-          <span class="an-role" :data-role="member.role">{{
-            roleLabel(member.role)
-          }}</span>
-          <div class="an-family-actions">
-            <select
-              :value="member.role"
-              :aria-label="`Change role for ${member.name}`"
-              @change="changeRole(member, $event.target.value)"
+          <div
+            class="an-family-roles"
+            role="radiogroup"
+            :aria-label="`Role for ${member.name}`"
+          >
+            <button
+              v-for="option in memberRoles"
+              :key="option.value"
+              type="button"
+              :class="{ 'is-on': member.role === option.value }"
+              @click="changeRole(member, option.value)"
             >
-              <option value="admin">Admin</option>
-              <option value="member">Member</option>
-              <option value="viewer">Viewer</option>
-            </select>
-            <button type="button" @click="askRemove(member)">Remove</button>
+              {{ option.label }}
+            </button>
           </div>
+          <button
+            type="button"
+            class="an-family-remove"
+            @click="askRemove(member)"
+          >
+            Remove
+          </button>
         </li>
       </ul>
     </section>
@@ -98,7 +104,7 @@
       <p v-if="!invites.length" class="an-muted">
         Pending and expired invites will appear here.
       </p>
-      <ul v-else class="an-family-list">
+      <ul v-else class="an-family-list an-group">
         <li v-for="invite in invites" :key="invite.id">
           <div>
             <strong>{{ roleLabel(invite.role) }} invite</strong>
@@ -141,7 +147,6 @@
 import { onMounted, ref } from 'vue'
 import { useQuasar } from 'quasar'
 import AppEmptyState from '@/components/AppEmptyState.vue'
-import AppPageHeader from '@/components/AppPageHeader.vue'
 import { apiErrorMessage, ensureCsrf } from '@/services/api'
 import {
   createInvite as createInviteRequest,
@@ -162,6 +167,11 @@ const loading = ref(true)
 const error = ref('')
 const removing = ref(null)
 const roleOptions = [
+  { label: 'Member', value: 'member' },
+  { label: 'Viewer', value: 'viewer' }
+]
+const memberRoles = [
+  { label: 'Admin', value: 'admin' },
   { label: 'Member', value: 'member' },
   { label: 'Viewer', value: 'viewer' }
 ]
@@ -278,13 +288,20 @@ onMounted(load)
 </script>
 
 <style scoped>
+.an-family-lead {
+  margin: 8px 16px 0;
+}
+
 .an-family-card,
 .an-family-section {
   margin-top: 20px;
 }
 
 .an-family-card {
-  padding: 20px 16px;
+  margin: 12px 16px;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--an-row);
 }
 
 .an-family h2 {
@@ -300,25 +317,33 @@ onMounted(load)
 }
 
 .an-family-roles {
-  display: flex;
-  gap: 8px;
+  display: grid;
+  grid-auto-flow: column;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--an-fill);
 }
 
 .an-family-roles button,
-.an-family-actions button,
 .an-family-list button {
-  min-height: 44px;
-  padding: 0 12px;
+  min-height: 32px;
+  padding: 0 10px;
   border: 0;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--an-line) 70%, transparent);
+  border-radius: 7px;
+  background: transparent;
   color: inherit;
   font: inherit;
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .an-family-roles button.is-on {
-  background: var(--an-terracotta);
-  color: white;
+  background: var(--an-paper);
+}
+
+.an-family-remove {
+  color: var(--an-red) !important;
 }
 
 .an-family-link {
@@ -328,15 +353,19 @@ onMounted(load)
 
 .an-family-list {
   list-style: none;
-  margin: 0;
+  margin: 12px 16px;
   padding: 0;
 }
 
 .an-family-list li {
   display: grid;
   gap: 8px;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--an-line);
+  padding: 12px 16px;
+  border-bottom: 0.5px solid var(--an-line);
+}
+
+.an-family-list li:last-child {
+  border-bottom: 0;
 }
 
 .an-family-list small {
@@ -359,15 +388,6 @@ onMounted(load)
   align-items: center;
 }
 
-.an-family-actions select {
-  min-height: 44px;
-  border: 1px solid var(--an-line);
-  border-radius: 12px;
-  background: var(--an-paper);
-  color: inherit;
-  font: inherit;
-}
-
 .an-family-skeleton {
   height: 160px;
 }
@@ -379,13 +399,13 @@ onMounted(load)
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: rgba(20, 16, 12, 0.58);
+  background: rgba(0, 0, 0, 0.4);
 }
 
 .an-confirm__panel {
   width: 100%;
   padding: 20px 16px calc(16px + var(--an-safe-bottom));
-  border-radius: 24px 24px 0 0;
+  border-radius: 12px 12px 0 0;
   background: var(--an-surface);
 }
 
@@ -407,8 +427,8 @@ onMounted(load)
 }
 
 .an-confirm__actions .is-danger {
-  background: var(--an-terracotta);
-  color: white;
+  background: transparent;
+  color: var(--an-red);
 }
 
 @media (min-width: 820px) {
@@ -418,7 +438,7 @@ onMounted(load)
 
   .an-confirm__panel {
     width: min(420px, calc(100% - 48px));
-    border-radius: 24px;
+    border-radius: 12px;
   }
 
   .an-family-list li {

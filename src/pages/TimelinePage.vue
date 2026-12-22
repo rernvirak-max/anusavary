@@ -15,6 +15,13 @@
       >
         Shared with me
       </button>
+      <button
+        type="button"
+        :class="{ 'is-on': scope === 'all' }"
+        @click="setScope('all')"
+      >
+        All
+      </button>
     </div>
     <PhotoLibrary
       :photos="visibleItems"
@@ -22,14 +29,16 @@
       :error="error"
       :empty-title="emptyTitle"
       :empty-body="emptyBody"
-      :show-memories="scope === 'mine'"
+      :show-memories="false"
+      :show-density="true"
+      :summary="summary"
       @refresh="() => reload()"
       @load-more="loadMore"
       @retry="retry"
     >
       <template #empty-actions>
         <q-btn
-          v-if="auth.canUpload && scope === 'mine'"
+          v-if="auth.canUpload"
           color="primary"
           unelevated
           no-caps
@@ -46,7 +55,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import PhotoLibrary from '@/components/PhotoLibrary.vue'
 import { apiErrorMessage } from '@/services/api'
-import { listPhotos, retryPhoto } from '@/services/photos'
+import { listPhotos, retryPhoto, timelineSummary } from '@/services/photos'
 import { useAuthStore } from '@/stores/auth'
 import { useGalleryStore } from '@/stores/gallery'
 import { useUploadStore } from '@/stores/uploads'
@@ -64,7 +73,12 @@ const error = ref('')
 const page = ref(1)
 const hasMore = ref(false)
 const loadingMore = ref(false)
-const scope = ref(route.query.scope === 'shared' ? 'shared' : 'mine')
+const scope = ref(
+  ['mine', 'shared', 'all'].includes(route.query.scope)
+    ? route.query.scope
+    : 'mine'
+)
+const summary = ref(null)
 let pollTimer = 0
 
 const visibleItems = computed(() => {
@@ -82,14 +96,14 @@ const emptyTitle = computed(() =>
 const emptyBody = computed(() =>
   scope.value === 'shared'
     ? 'When a family member shares a photo with you, it will appear here.'
-    : 'Photos you own will appear here in a dense grid grouped by date.'
+    : 'Photos in this library will appear here, grouped by year.'
 )
 
 function setScope(next) {
   scope.value = next
   router.replace({
     name: 'timeline',
-    query: { ...route.query, scope: next === 'shared' ? 'shared' : undefined }
+    query: { ...route.query, scope: next === 'mine' ? undefined : next }
   })
 }
 
@@ -98,10 +112,14 @@ async function reload(quiet = false) {
   error.value = ''
   page.value = 1
   try {
-    const result = await listPhotos({ scope: scope.value, page: 1 })
+    const [result, nextSummary] = await Promise.all([
+      listPhotos({ scope: scope.value, page: 1 }),
+      timelineSummary(scope.value).catch(() => null)
+    ])
     items.value = result.photos
     hasMore.value = result.hasMore
     page.value = result.page
+    summary.value = nextSummary
   } catch (err) {
     if (!quiet) items.value = []
     error.value = apiErrorMessage(err, 'The timeline could not be loaded.')
@@ -158,6 +176,14 @@ function pollProcessing() {
 
 watch(scope, () => reload())
 
+watch(
+  () => route.query.scope,
+  value => {
+    const next = ['mine', 'shared', 'all'].includes(value) ? value : 'mine'
+    if (scope.value !== next) scope.value = next
+  }
+)
+
 onMounted(() => {
   reload()
   pollTimer = window.setInterval(pollProcessing, 8000)
@@ -171,30 +197,31 @@ onUnmounted(() => {
 <style scoped>
 .an-scope {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px;
-  margin: 8px 16px 0;
-  padding: 4px;
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--an-line) 55%, transparent);
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 2px;
+  margin: 0 16px 8px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--an-fill);
 }
 
 .an-scope button {
-  min-height: 44px;
+  min-height: 28px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 7px;
   background: transparent;
   color: inherit;
   font: inherit;
+  font-size: 13px;
   font-weight: 600;
 }
 
 .an-scope button.is-on {
-  background: var(--an-surface);
-  box-shadow: var(--an-shadow);
+  background: var(--an-paper);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 820px) {
   .an-scope {
     display: none;
   }

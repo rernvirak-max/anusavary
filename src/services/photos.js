@@ -56,8 +56,10 @@ export async function listPhotos({
   page = 1,
   perPage = 50,
   q,
-  year,
-  decade
+  fromYear,
+  toYear,
+  album,
+  undated
 } = {}) {
   const { data } = await api.get('/api/photos', {
     params: {
@@ -65,11 +67,30 @@ export async function listPhotos({
       page,
       per_page: perPage,
       q: q || undefined,
-      year: year || undefined,
-      decade: decade || undefined
+      from_year: fromYear || undefined,
+      to_year: toYear || undefined,
+      album: album || undefined,
+      undated: undated ? 1 : undefined
     }
   })
   return normalizePhotoPage(data)
+}
+
+export async function timelineSummary(scope = 'all') {
+  const { data } = await api.get('/api/timeline/summary', {
+    params: { scope: SCOPES.has(scope) ? scope : 'all' }
+  })
+  const payload = unwrapRecord(data) || data || {}
+  const years = Array.isArray(payload.years) ? payload.years : []
+  return {
+    years: years
+      .map(row => ({
+        year: Number(row.year),
+        count: Number(row.count) || 0
+      }))
+      .filter(row => Number.isFinite(row.year)),
+    undated: Number(payload.undated) || 0
+  }
 }
 
 export async function getPhoto(id) {

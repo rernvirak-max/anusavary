@@ -236,7 +236,7 @@ watch(
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: rgba(20, 16, 12, 0.58);
+  background: rgba(0, 0, 0, 0.4);
 }
 
 .an-date__panel {
@@ -245,7 +245,7 @@ watch(
   width: 100%;
   max-height: min(88vh, 760px);
   overflow: hidden;
-  border-radius: 24px 24px 0 0;
+  border-radius: 12px 12px 0 0;
   background: var(--an-surface);
   color: var(--an-ink);
   box-shadow: 0 -12px 40px rgba(20, 16, 12, 0.18);
@@ -292,10 +292,10 @@ watch(
 .an-date__precisions {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 4px;
-  padding: 4px;
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--an-line) 55%, transparent);
+  gap: 2px;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--an-fill);
 }
 
 .an-date__precisions button,
@@ -321,8 +321,8 @@ watch(
 .an-date__months button.is-on,
 .an-date__years button.is-on,
 .an-date__decades button.is-on {
-  background: var(--an-terracotta);
-  color: white;
+  background: var(--an-paper);
+  color: var(--an-ink);
 }
 
 .an-date__field {
@@ -393,7 +393,7 @@ watch(
 }
 
 .an-date__switch input:checked + .an-date__switch-ui {
-  background: var(--an-terracotta);
+  background: #34c759;
 }
 
 .an-date__switch input:checked + .an-date__switch-ui::after {
@@ -458,7 +458,7 @@ watch(
 
 .an-date__save {
   border-radius: 12px;
-  background: var(--an-terracotta);
+  background: var(--an-blue);
   color: white;
 }
 
@@ -471,7 +471,7 @@ watch(
   .an-date__panel {
     width: min(440px, 100%);
     max-height: min(80vh, 680px);
-    border-radius: 24px;
+    border-radius: 12px;
     box-shadow: var(--an-shadow);
   }
 

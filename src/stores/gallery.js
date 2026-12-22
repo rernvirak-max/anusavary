@@ -15,7 +15,7 @@ function readJson(key, fallback) {
 export const useGalleryStore = defineStore('gallery', {
   state: () => ({
     photos: [],
-    density: 'days',
+    density: 'all',
     selecting: false,
     selectedIds: [],
     viewerOpen: false,
@@ -74,6 +74,10 @@ export const useGalleryStore = defineStore('gallery', {
       this.viewerIndex = next
     },
 
+    enterSelect() {
+      this.selecting = true
+    },
+
     startSelect(photo) {
       this.selecting = true
       const key = this.photoKey(photo)
@@ -88,7 +92,7 @@ export const useGalleryStore = defineStore('gallery', {
       } else {
         this.selectedIds.push(key)
       }
-      if (this.selectedIds.length === 0) this.selecting = false
+      this.selecting = true
     },
 
     selectId(key) {
