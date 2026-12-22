@@ -41,21 +41,6 @@
       />
     </section>
 
-    <div class="an-library__toolbar">
-      <div class="an-density" role="tablist" aria-label="Grid density">
-        <button
-          v-for="option in densityOptions"
-          :key="option.value"
-          type="button"
-          class="an-density__btn"
-          :class="{ 'an-density__btn--on': gallery.density === option.value }"
-          @click="gallery.density = option.value"
-        >
-          {{ option.label }}
-        </button>
-      </div>
-    </div>
-
     <PhotoGridSkeleton v-if="loading" :columns="columns" />
     <AppEmptyState
       v-else-if="error"
@@ -89,40 +74,12 @@
         :key="group.key"
         class="an-library__group"
       >
-        <h2 class="an-library__header an-display">
-          {{ group.label }}
-          <small>{{ group.subtitle }}</small>
-        </h2>
-        <div v-if="isDesktop" class="an-justified">
-          <div
-            v-for="(row, rowIndex) in justifiedRows(group.photos)"
-            :key="`${group.key}-${rowIndex}`"
-            class="an-justified__row"
-          >
-            <PhotoCell
-              v-for="item in row"
-              :key="photoId(item.photo)"
-              justified
-              :width-px="item.width"
-              :height-px="item.height"
-              :src="photoThumb(item.photo)"
-              :label="item.photo.caption || item.photo.original_name || 'Photo'"
-              :selecting="gallery.selecting"
-              :selected="gallery.isSelected(item.photo)"
-              :placeholder="placeholderFor(item.photo)"
-              :can-retry="canRetry(item.photo)"
-              @open="event => onOpen(item.photo, event)"
-              @check="event => onCheck(item.photo, event)"
-              @longpress="gallery.startSelect(item.photo)"
-              @dragenter="onDragEnter(item.photo)"
-              @retry="emit('retry', item.photo)"
-            />
-          </div>
-        </div>
+        <h2 class="an-library__header">{{ group.label }}</h2>
         <div
-          v-else
           class="an-dense-grid"
-          :class="`an-dense-grid--${gallery.density}`"
+          :style="{
+            gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`
+          }"
         >
           <PhotoCell
             v-for="photo in visiblePhotos(group.photos)"
@@ -152,6 +109,24 @@
           scrubLabel
         }}</span>
       </aside>
+    </div>
+
+    <div
+      v-if="!gallery.selecting && photos.length"
+      class="an-density"
+      role="tablist"
+      aria-label="Grid density"
+    >
+      <button
+        v-for="option in densityOptions"
+        :key="option.value"
+        type="button"
+        class="an-density__btn"
+        :class="{ 'an-density__btn--on': gallery.density === option.value }"
+        @click="gallery.density = option.value"
+      >
+        {{ option.label }}
+      </button>
     </div>
 
     <div v-if="gallery.selecting" class="an-selectbar">
@@ -236,7 +211,6 @@ import { useGalleryStore } from '@/stores/gallery'
 import {
   columnsForDensity,
   groupPhotos,
-  justifyRows,
   memoryCards,
   photoId,
   photoNeedsPlaceholder,
@@ -299,7 +273,8 @@ const canDeleteSelection = computed(
 const densityOptions = [
   { label: 'Years', value: 'years' },
   { label: 'Months', value: 'months' },
-  { label: 'Days', value: 'days' }
+  { label: 'Days', value: 'days' },
+  { label: 'All', value: 'all' }
 ]
 
 const columns = computed(() =>
@@ -329,8 +304,6 @@ const groups = computed(() => {
   })
 })
 const memories = computed(() => memoryCards(props.photos))
-const isDesktop = computed(() => $q.screen.width >= 1024)
-const gridWidth = ref(960)
 let lastIndex = -1
 let dragSelecting = false
 
@@ -339,7 +312,6 @@ watch(
   photos => {
     gallery.setPhotos(photos)
     renderLimit.value = 80
-    measureGrid()
   },
   { immediate: true }
 )
@@ -398,10 +370,6 @@ function onDragEnter(photo) {
     gallery.selecting = true
     gallery.selectId(gallery.photoKey(photo))
   }
-}
-
-function justifiedRows(photos) {
-  return justifyRows(visiblePhotos(photos), gridWidth.value)
 }
 
 async function saveBulkDate(draft) {
@@ -592,7 +560,7 @@ function pinchDistance(event) {
 }
 
 function bumpDensity(direction) {
-  const order = ['years', 'months', 'days']
+  const order = ['years', 'months', 'days', 'all']
   const index = order.indexOf(gallery.density)
   const next = order[Math.min(order.length - 1, Math.max(0, index + direction))]
   gallery.density = next
@@ -639,11 +607,6 @@ function onScroll() {
   }
 }
 
-function measureGrid() {
-  const node = document.querySelector('.an-library__body')
-  if (node) gridWidth.value = Math.max(320, node.clientWidth - 8)
-}
-
 function onPointerDown() {
   dragSelecting = true
 }
@@ -654,14 +617,11 @@ function onPointerUp() {
 
 onMounted(() => {
   window.addEventListener('scroll', onScroll, { passive: true })
-  window.addEventListener('resize', measureGrid)
   window.addEventListener('pointerdown', onPointerDown)
   window.addEventListener('pointerup', onPointerUp)
-  measureGrid()
 })
 onUnmounted(() => {
   window.removeEventListener('scroll', onScroll)
-  window.removeEventListener('resize', measureGrid)
   window.removeEventListener('pointerdown', onPointerDown)
   window.removeEventListener('pointerup', onPointerUp)
 })
@@ -680,28 +640,35 @@ onUnmounted(() => {
   font-size: 0.85rem;
 }
 
-.an-library__toolbar {
-  padding: 4px 12px 8px;
-}
-
 .an-density {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--an-tabbar) + 28px);
+  z-index: 15;
   display: flex;
-  gap: 6px;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--an-fill) 78%, transparent);
+  backdrop-filter: blur(18px) saturate(1.4);
+  transform: translateX(-50%);
 }
 
 .an-density__btn {
   border: 0;
   background: transparent;
-  color: var(--an-muted);
-  min-height: 36px;
-  padding: 0 10px;
+  color: var(--an-ink);
+  min-height: 32px;
+  padding: 0 12px;
   border-radius: 999px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .an-density__btn--on {
-  background: color-mix(in srgb, var(--an-terracotta) 16%, transparent);
-  color: var(--an-terracotta);
-  font-weight: 600;
+  background: var(--an-paper);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
 }
 
 .an-memories {
@@ -771,80 +738,17 @@ onUnmounted(() => {
   position: sticky;
   top: var(--an-topbar);
   z-index: 2;
-  display: grid;
-  gap: 2px;
   margin: 0;
-  padding: 14px 16px 10px;
-  background: color-mix(in srgb, var(--an-paper) 92%, transparent);
-  font-size: 1.35rem;
-}
-
-.an-library__header small {
-  font-family: var(--an-font-body);
-  font-size: 0.82rem;
-  font-weight: 400;
-  color: var(--an-muted);
-}
-
-.an-dense-grid {
-  padding: 0 4px;
-  transition: gap 0.2s ease;
-}
-
-.an-justified {
-  display: grid;
-  gap: 4px;
-  padding: 0 8px 12px;
-}
-
-.an-justified__row {
-  display: flex;
-  gap: 4px;
+  padding: 10px 12px 6px;
+  background: color-mix(in srgb, var(--an-paper) 88%, transparent);
+  font-size: 15px;
+  font-weight: 700;
 }
 
 .an-dense-grid {
   display: grid;
-  gap: 2px;
-}
-
-.an-dense-grid--days {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
-.an-dense-grid--months {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.an-dense-grid--years {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-@media (min-width: 820px) {
-  .an-dense-grid--days {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-
-  .an-dense-grid--months {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-
-  .an-dense-grid--years {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-@media (min-width: 1440px) {
-  .an-dense-grid--days {
-    grid-template-columns: repeat(8, minmax(0, 1fr));
-  }
-
-  .an-dense-grid--months {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-
-  .an-dense-grid--years {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
+  gap: 1px;
+  padding: 0;
 }
 
 .an-scrubber {
@@ -877,8 +781,9 @@ onUnmounted(() => {
   display: grid;
   gap: 8px;
   padding: 10px 12px calc(10px + var(--an-safe-bottom));
-  background: var(--an-surface);
-  border-top: 1px solid var(--an-line);
+  background: var(--an-glass);
+  border-top: 0.5px solid var(--an-line);
+  backdrop-filter: blur(22px) saturate(1.4);
 }
 
 .an-selectbar__actions {
@@ -897,7 +802,12 @@ onUnmounted(() => {
   min-height: 44px;
   border: 0;
   background: transparent;
-  color: var(--an-ink);
+  color: var(--an-blue);
+  font: inherit;
+}
+
+.an-selectbar__actions button:last-child {
+  color: var(--an-red);
 }
 
 .an-selectbar__actions {
@@ -919,9 +829,15 @@ onUnmounted(() => {
   color: var(--an-paper);
 }
 
+@media (min-width: 820px) {
+  .an-density {
+    bottom: 16px;
+  }
+}
+
 @media (min-width: 1024px) {
   .an-selectbar {
-    left: 92px;
+    left: 248px;
   }
 }
 </style>

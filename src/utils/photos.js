@@ -201,6 +201,13 @@ function groupKey(photo, density) {
       year: 'numeric'
     })
   }
+  if (density === 'all') {
+    return date.toLocaleDateString(undefined, {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric'
+    })
+  }
   return date.toLocaleDateString(undefined, {
     weekday: 'short',
     day: 'numeric',
@@ -321,13 +328,8 @@ export function justifyRows(
 }
 
 export function columnsForDensity(density, width) {
-  if (density === 'years') return width >= 1024 ? 4 : 2
-  if (density === 'months') {
-    if (width >= 1440) return 6
-    if (width >= 820) return 5
-    return 3
-  }
-  if (width >= 1440) return 8
-  if (width >= 820) return 6
-  return 4
+  if (width >= 1440) return density === 'years' ? 6 : 8
+  if (width >= 1024) return density === 'years' ? 5 : 7
+  if (width >= 820) return density === 'years' ? 4 : 5
+  return 3
 }

@@ -234,7 +234,7 @@ async function save() {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: rgba(20, 16, 12, 0.58);
+  background: rgba(0, 0, 0, 0.4);
 }
 
 .an-share__panel {
@@ -243,15 +243,15 @@ async function save() {
   width: 100%;
   max-height: min(88vh, 760px);
   overflow: hidden;
-  border-radius: 24px 24px 0 0;
-  background: var(--an-surface);
+  border-radius: 12px 12px 0 0;
+  background: var(--an-grouped);
   color: var(--an-ink);
 }
 
 .an-share__handle {
-  width: 42px;
+  width: 36px;
   height: 5px;
-  margin: 10px auto 0;
+  margin: 8px auto 0;
   border-radius: 999px;
   background: var(--an-line);
 }
@@ -275,7 +275,10 @@ async function save() {
 .an-share__choices,
 .an-share__people {
   overflow: auto;
-  padding: 8px 16px;
+  margin: 8px 16px;
+  padding: 0;
+  border-radius: 12px;
+  background: var(--an-row);
 }
 
 .an-share__choices button,
@@ -284,20 +287,21 @@ async function save() {
   align-items: center;
   gap: 12px;
   width: 100%;
-  min-height: 56px;
-  margin-top: 8px;
-  padding: 8px 12px;
-  border: 1px solid var(--an-line);
-  border-radius: 16px;
-  background: var(--an-paper);
+  min-height: 52px;
+  margin: 0;
+  padding: 10px 14px;
+  border: 0;
+  border-bottom: 0.5px solid var(--an-line);
+  border-radius: 0;
+  background: transparent;
   color: inherit;
   font: inherit;
   text-align: left;
 }
 
-.an-share__choices button.is-on {
-  border-color: var(--an-terracotta);
-  background: color-mix(in srgb, var(--an-terracotta) 12%, var(--an-paper));
+.an-share__choices button.is-on,
+.an-share__person.is-on {
+  color: var(--an-blue);
 }
 
 .an-share__choices small,
@@ -311,16 +315,16 @@ async function save() {
   min-height: 44px;
   margin-top: 8px;
   padding: 0 12px;
-  border: 1px solid var(--an-line);
-  border-radius: 12px;
-  background: var(--an-paper);
+  border: 0;
+  border-radius: 10px;
+  background: var(--an-fill);
   color: inherit;
   font: inherit;
 }
 
 .an-share__error {
   margin: 8px 16px 0;
-  color: var(--an-terracotta);
+  color: var(--an-red);
 }
 
 .an-share__footer {
@@ -341,12 +345,12 @@ async function save() {
 
 .an-share__cancel {
   background: transparent;
-  color: var(--an-ink);
+  color: var(--an-blue);
 }
 
 .an-share__save {
   border-radius: 12px;
-  background: var(--an-terracotta);
+  background: var(--an-blue);
   color: white;
 }
 
@@ -358,7 +362,7 @@ async function save() {
 
   .an-share__panel {
     width: min(440px, 100%);
-    border-radius: 24px;
+    border-radius: 12px;
   }
 
   .an-share__handle {

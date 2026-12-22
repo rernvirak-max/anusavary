@@ -75,19 +75,36 @@
         aria-label="Close details"
         @click="infoOpen = false"
       />
-      <h2 class="an-display">Details</h2>
-      <p class="an-viewer__date">
-        <strong>Date</strong> {{ dateLabel }}
-        <span v-if="sourceLabel" class="an-viewer__badge">{{
-          sourceLabel
-        }}</span>
-      </p>
-      <p>
-        <strong>Visibility</strong>
-        <span class="an-viewer__badge">{{
-          visibilityLabel(photo?.visibility)
-        }}</span>
-      </p>
+      <h2>Details</h2>
+      <div class="an-viewer__group">
+        <p class="an-viewer__date">
+          <strong>Date</strong> {{ dateLabel }}
+          <span v-if="sourceLabel" class="an-viewer__badge">{{
+            sourceLabel
+          }}</span>
+        </p>
+        <p>
+          <strong>Visibility</strong>
+          <span class="an-viewer__badge">{{
+            visibilityLabel(photo?.visibility)
+          }}</span>
+        </p>
+        <p
+          ><strong>Place</strong>
+          {{ photo?.place?.name || photo?.place_name || 'No place yet' }}</p
+        >
+        <p><strong>People</strong> {{ peopleLabel }}</p>
+        <p
+          ><strong>Uploader</strong>
+          {{ photo?.uploader_name || photo?.owner_name || 'Unknown' }}</p
+        >
+        <p>
+          <strong>Original</strong>
+          {{ photo?.original_name || 'File name will appear here' }}
+          <span v-if="photo?.mime_type"> · {{ photo.mime_type }}</span>
+          <span v-if="photo?.size_bytes"> · {{ photo.size_bytes }} bytes</span>
+        </p>
+      </div>
       <button
         v-if="canEdit && !editing"
         type="button"
@@ -96,21 +113,6 @@
       >
         Edit
       </button>
-      <p
-        ><strong>Place</strong>
-        {{ photo?.place?.name || photo?.place_name || 'No place yet' }}</p
-      >
-      <p><strong>People</strong> {{ peopleLabel }}</p>
-      <p
-        ><strong>Uploader</strong>
-        {{ photo?.uploader_name || photo?.owner_name || 'Unknown' }}</p
-      >
-      <p>
-        <strong>Original</strong>
-        {{ photo?.original_name || 'File name will appear here' }}
-        <span v-if="photo?.mime_type"> · {{ photo.mime_type }}</span>
-        <span v-if="photo?.size_bytes"> · {{ photo.size_bytes }} bytes</span>
-      </p>
       <template v-if="editing">
         <label class="an-viewer__field">
           Caption
@@ -429,7 +431,7 @@ function pinchDistance(event) {
   position: fixed;
   inset: 0;
   z-index: 7000;
-  background: #070605;
+  background: #000;
   color: #fff;
   overflow: hidden;
 }
@@ -441,7 +443,7 @@ function pinchDistance(event) {
   background-size: cover;
   background-position: center;
   filter: blur(36px) saturate(1.1);
-  opacity: 0.45;
+  opacity: 0.18;
   transform: scale(1.08);
 }
 
@@ -511,8 +513,8 @@ function pinchDistance(event) {
   max-height: 70%;
   overflow: auto;
   padding: 16px 16px calc(20px + var(--an-safe-bottom));
-  background: #1a1613;
-  border-radius: 24px 24px 0 0;
+  background: #1c1c1e;
+  border-radius: 12px 12px 0 0;
   box-shadow: 0 -16px 40px rgba(0, 0, 0, 0.35);
 }
 
@@ -539,12 +541,34 @@ function pinchDistance(event) {
 
 .an-viewer__handle {
   display: block;
-  width: 42px;
+  width: 36px;
   height: 5px;
   margin: 0 auto 14px;
   border: 0;
   border-radius: 999px;
-  background: #5a5148;
+  background: #636366;
+}
+
+.an-viewer h2 {
+  margin: 0 0 12px;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.an-viewer__group {
+  overflow: hidden;
+  border-radius: 12px;
+  background: #2c2c2e;
+}
+
+.an-viewer__group p {
+  margin: 0;
+  padding: 12px 14px;
+  border-bottom: 0.5px solid #3a3a3c;
+}
+
+.an-viewer__group p:last-child {
+  border-bottom: 0;
 }
 
 .an-viewer__badge {
@@ -552,8 +576,8 @@ function pinchDistance(event) {
   margin-left: 8px;
   padding: 2px 8px;
   border-radius: 999px;
-  background: #3a322c;
-  color: #f6eee4;
+  background: #3a3a3c;
+  color: #fff;
   font-size: 0.72rem;
 }
 
@@ -587,6 +611,6 @@ function pinchDistance(event) {
 }
 
 .an-viewer__error {
-  color: #e09a78;
+  color: #ff453a;
 }
 </style>

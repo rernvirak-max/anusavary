@@ -19,7 +19,7 @@ defineProps({
 .an-dense-grid {
   display: grid;
   grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
-  gap: 2px;
+  gap: 1px;
 }
 
 .an-dense-grid__cell {

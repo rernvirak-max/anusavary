@@ -79,7 +79,7 @@ async function signOut() {
   position: fixed;
   inset: 0;
   z-index: 5000;
-  background: rgba(20, 16, 12, 0.38);
+  background: rgba(0, 0, 0, 0.4);
   display: flex;
   align-items: flex-end;
 }
@@ -87,8 +87,8 @@ async function signOut() {
 .an-sheet__panel {
   width: 100%;
   padding: 10px 18px calc(20px + var(--an-safe-bottom));
-  border-radius: 24px 24px 0 0;
-  background: var(--an-surface);
+  border-radius: 12px 12px 0 0;
+  background: var(--an-grouped);
   box-shadow: var(--an-shadow);
 }
 
@@ -112,7 +112,7 @@ async function signOut() {
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: linear-gradient(145deg, var(--an-terracotta), var(--an-brass));
+  background: var(--an-blue);
   color: white;
   font-weight: 700;
 }

@@ -37,14 +37,16 @@
     </span>
     <span v-else-if="!src" class="an-cell__pending">No preview yet</span>
     <span v-else class="an-skeleton an-cell__pending" />
-    <span class="an-cell__shade" />
     <span
       class="an-cell__check"
-      :class="{ 'an-cell__check--on': selecting || selected }"
+      :class="{
+        'an-cell__check--on': selecting || selected,
+        'an-cell__check--selected': selected
+      }"
       aria-hidden="true"
       @click.stop="onCheck"
     >
-      <q-icon :name="selected ? 'check_circle' : 'radio_button_unchecked'" />
+      <q-icon v-if="selected" name="check" size="14px" />
     </span>
   </button>
 </template>
@@ -134,8 +136,8 @@ onUnmounted(() => {
   border: 0;
   aspect-ratio: 1;
   overflow: hidden;
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--an-line) 55%, var(--an-paper));
+  border-radius: 0;
+  background: var(--an-fill);
   color: var(--an-muted);
   animation: an-fade-in 0.28s ease;
 }
@@ -168,37 +170,24 @@ onUnmounted(() => {
   padding: 0 8px;
   border: 0;
   border-radius: 999px;
-  background: var(--an-terracotta);
+  background: var(--an-blue);
   color: white;
   font: inherit;
 }
 
-.an-cell__shade {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(transparent 55%, rgba(20, 14, 10, 0.28));
-  opacity: 0;
-  transition: opacity 0.2s ease;
-}
-
 .an-cell__check {
   position: absolute;
-  top: 6px;
-  left: 6px;
+  right: 6px;
+  bottom: 6px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid white;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.18);
   color: white;
   opacity: 0;
-  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
-}
-
-@media (hover: hover) {
-  .an-cell:hover .an-cell__image {
-    transform: scale(1.04);
-  }
-
-  .an-cell:hover .an-cell__shade,
-  .an-cell:hover .an-cell__check {
-    opacity: 1;
-  }
 }
 
 .an-cell--selecting .an-cell__check,
@@ -206,10 +195,14 @@ onUnmounted(() => {
   opacity: 1;
 }
 
+.an-cell__check--selected {
+  border-color: var(--an-blue);
+  background: var(--an-blue);
+}
+
 .an-cell--selected .an-cell__image,
 .an-cell--selected .an-cell__pending {
-  transform: scale(0.9);
-  border-radius: 8px;
+  transform: none;
 }
 
 .an-cell--selected .an-cell__check {

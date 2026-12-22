@@ -176,7 +176,6 @@ function pollProcessing() {
 watch(scope, () => reload())
 
 onMounted(() => {
-  gallery.density = 'years'
   reload()
   pollTimer = window.setInterval(pollProcessing, 8000)
 })
@@ -190,26 +189,27 @@ onUnmounted(() => {
 .an-scope {
   display: grid;
   grid-template-columns: 1fr 1fr 1fr;
-  gap: 4px;
-  margin: 8px 16px 0;
-  padding: 4px;
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--an-line) 55%, transparent);
+  gap: 2px;
+  margin: 4px 16px 8px;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--an-fill);
 }
 
 .an-scope button {
-  min-height: 44px;
+  min-height: 32px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 7px;
   background: transparent;
   color: inherit;
   font: inherit;
+  font-size: 13px;
   font-weight: 600;
 }
 
 .an-scope button.is-on {
-  background: var(--an-surface);
-  box-shadow: var(--an-shadow);
+  background: var(--an-paper);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
 }
 
 @media (min-width: 1024px) {

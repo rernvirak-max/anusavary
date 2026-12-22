@@ -4,7 +4,7 @@
       v-if="!gallery.viewerOpen"
       class="an-topbar"
       :class="{
-        'an-topbar--compact': collapsed && isPhone,
+        'an-topbar--compact': collapsed && !isDesktop,
         'an-topbar--desktop': isDesktop
       }"
     >
@@ -15,50 +15,83 @@
             <input
               v-model="searchQuery"
               type="search"
-              placeholder="Search photos, people, places"
+              placeholder="Search photos"
             />
           </form>
-          <q-btn
-            v-if="auth.canUpload"
-            class="an-desktop-upload"
-            unelevated
-            no-caps
-            icon="upload"
-            label="Upload"
-            @click="pickPhotos"
-          />
-          <button
-            type="button"
-            class="an-avatar"
-            aria-label="Open profile and settings"
-            @click="profileOpen = true"
-          >
-            {{ initials }}
-          </button>
+          <div class="an-desktop-actions">
+            <button
+              v-if="auth.canUpload"
+              type="button"
+              class="an-text-btn an-text-btn--icon"
+              aria-label="Upload photos"
+              @click="pickPhotos"
+            >
+              <q-icon name="add" size="26px" />
+            </button>
+            <button
+              v-if="canSelect"
+              type="button"
+              class="an-text-btn"
+              @click="toggleSelect"
+            >
+              {{ gallery.selecting ? 'Cancel' : 'Select' }}
+            </button>
+            <button
+              type="button"
+              class="an-text-btn"
+              aria-label="Open settings"
+              @click="profileOpen = true"
+            >
+              Settings
+            </button>
+          </div>
         </div>
       </template>
       <template v-else>
         <div class="an-topbar__row">
-          <button
-            v-if="isTablet"
-            type="button"
-            class="an-rail-toggle"
-            aria-label="Toggle sidebar"
-            @click="tabletRailOpen = !tabletRailOpen"
-          >
-            <q-icon name="menu" />
-          </button>
-          <p class="an-display an-topbar__wordmark">Anusavary</p>
-          <button
-            type="button"
-            class="an-avatar"
-            aria-label="Open profile and settings"
-            @click="profileOpen = true"
-          >
-            {{ initials }}
-          </button>
+          <div class="an-topbar__left">
+            <button
+              v-if="isTablet"
+              type="button"
+              class="an-text-btn an-text-btn--icon"
+              aria-label="Toggle sidebar"
+              @click="tabletRailOpen = !tabletRailOpen"
+            >
+              <q-icon name="menu" />
+            </button>
+            <button
+              v-if="auth.canUpload"
+              type="button"
+              class="an-text-btn an-text-btn--icon"
+              aria-label="Upload photos"
+              @click="pickPhotos"
+            >
+              <q-icon name="add" size="28px" />
+            </button>
+          </div>
+          <strong v-if="collapsed" class="an-topbar__compact-title">{{
+            title
+          }}</strong>
+          <div class="an-topbar__actions">
+            <button
+              type="button"
+              class="an-text-btn"
+              aria-label="Open settings"
+              @click="profileOpen = true"
+            >
+              •••
+            </button>
+            <button
+              v-if="canSelect"
+              type="button"
+              class="an-text-btn"
+              @click="toggleSelect"
+            >
+              {{ gallery.selecting ? 'Cancel' : 'Select' }}
+            </button>
+          </div>
         </div>
-        <h1 class="an-display an-topbar__title">{{ title }}</h1>
+        <h1 v-if="!collapsed" class="an-topbar__title">{{ title }}</h1>
       </template>
     </q-header>
 
@@ -71,7 +104,7 @@
       :class="{ 'an-rail--wide': isDesktop || tabletRailOpen }"
       bordered
     >
-      <div class="an-rail__brand an-display">
+      <div class="an-rail__brand">
         {{ isDesktop || tabletRailOpen ? 'Anusavary' : 'A' }}
       </div>
       <nav class="an-rail__nav" aria-label="Primary">
@@ -91,7 +124,6 @@
           >Storage usage will appear here when the archive API reports it.</p
         >
         <button type="button" class="an-rail__user" @click="profileOpen = true">
-          <span class="an-avatar">{{ initials }}</span>
           <span>
             <strong>{{ auth.user?.name }}</strong>
             <small>{{ auth.roleLabel }}</small>
@@ -104,21 +136,6 @@
       <router-view />
     </q-page-container>
 
-    <q-btn
-      v-if="
-        auth.canUpload &&
-        !gallery.selecting &&
-        !gallery.viewerOpen &&
-        !isDesktop
-      "
-      class="an-fab"
-      round
-      unelevated
-      icon="add"
-      aria-label="Upload photos"
-      @click="pickPhotos"
-    />
-
     <q-footer
       v-if="isPhone && !gallery.viewerOpen && !gallery.selecting"
       class="an-tabbar"
@@ -130,12 +147,10 @@
           :to="tab.to"
           class="an-tabbar__item"
         >
-          <span class="an-tabbar__pill">
-            <q-icon
-              :name="route.path.startsWith(tab.to) ? tab.icon : tab.outline"
-              size="22px"
-            />
-          </span>
+          <q-icon
+            :name="route.path.startsWith(tab.to) ? tab.icon : tab.outline"
+            size="24px"
+          />
           <span>{{ tab.label }}</span>
         </router-link>
       </nav>
@@ -144,7 +159,7 @@
     <div v-if="drop.active && auth.canUpload" class="an-drop-overlay">
       <div class="an-drop-overlay__card">
         <q-icon name="file_upload" size="42px" />
-        <h2 class="an-display">Drop photos to upload</h2>
+        <h2>Drop photos to upload</h2>
         <p>JPEG, PNG, HEIC, TIFF and WebP. New uploads stay Private.</p>
       </div>
     </div>
@@ -197,6 +212,9 @@ const isPhone = computed(() => width.value < 820)
 const isTablet = computed(() => width.value >= 820 && width.value < 1024)
 const isDesktop = computed(() => width.value >= 1024)
 const showRail = computed(() => !isPhone.value)
+const canSelect = computed(() =>
+  ['timeline', 'shared', 'search', 'album-detail'].includes(route.name)
+)
 const railWidth = computed(() => {
   if (isDesktop.value) return 248
   return tabletRailOpen.value ? 220 : 84
@@ -204,24 +222,14 @@ const railWidth = computed(() => {
 
 const title = computed(() => {
   if (route.name === 'albums' || route.name === 'album-detail') return 'Albums'
-  if (route.name === 'shared') return 'Shared with me'
-  if (route.query.scope === 'shared') return 'Shared with me'
+  if (route.name === 'shared') return 'Shared'
+  if (route.query.scope === 'shared') return 'Shared'
   if (route.name === 'search') return 'Search'
   if (route.name === 'upload') return 'Upload'
   if (route.name === 'trash') return 'Trash'
   if (route.name === 'family') return 'Family'
   if (route.query.view === 'favorites') return 'Favorites'
   return 'Photos'
-})
-
-const initials = computed(() => {
-  const name = auth.user?.name || auth.user?.email || 'A'
-  return name
-    .split(' ')
-    .map(part => part[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase()
 })
 
 const tabItems = computed(() => [
@@ -242,12 +250,12 @@ const tabItems = computed(() => [
 ])
 
 const railItems = computed(() => [
-  { to: '/timeline', label: 'My photos', icon: 'photo_library' },
-  { to: '/search', label: 'Explore', icon: 'search' },
-  { to: '/albums', label: 'Albums', icon: 'photo_album' },
-  { to: '/shared', label: 'Shared with me', icon: 'group' },
-  { to: '/timeline?view=favorites', label: 'Favorites', icon: 'favorite' },
-  { to: '/trash', label: 'Trash', icon: 'delete' }
+  { to: '/timeline', label: 'My photos', icon: 'o_photo_library' },
+  { to: '/search', label: 'Search', icon: 'o_search' },
+  { to: '/albums', label: 'Albums', icon: 'o_photo_album' },
+  { to: '/shared', label: 'Shared', icon: 'o_group' },
+  { to: '/timeline?view=favorites', label: 'Favorites', icon: 'o_favorite' },
+  { to: '/trash', label: 'Trash', icon: 'o_delete' }
 ])
 
 function onScroll() {
@@ -256,6 +264,11 @@ function onScroll() {
 
 function goSearch() {
   router.push({ name: 'search', query: { q: searchQuery.value } })
+}
+
+function toggleSelect() {
+  if (gallery.selecting) gallery.clearSelect()
+  else gallery.enterSelect()
 }
 
 function railActive(item) {
@@ -270,10 +283,10 @@ function railActive(item) {
       route.query.scope !== 'all'
     )
   }
-  if (item.label === 'Shared with me') {
+  if (item.label === 'Shared') {
     return route.path === '/shared' || route.query.scope === 'shared'
   }
-  if (item.label === 'Explore') return route.path === '/search'
+  if (item.label === 'Search') return route.path === '/search'
   if (item.label === 'Albums') return route.path.startsWith('/albums')
   return route.path === item.to
 }
@@ -334,112 +347,98 @@ onUnmounted(() => {
 
 <style scoped>
 .an-topbar {
-  padding: var(--an-safe-top) 16px 8px;
+  padding: var(--an-safe-top) 12px 6px;
 }
 
 .an-topbar--desktop {
-  padding: 10px 20px;
+  padding: 8px 16px;
 }
 
 .an-desktop-bar {
   display: grid;
-  grid-template-columns: auto minmax(280px, 560px) auto;
+  grid-template-columns: minmax(280px, 560px) auto;
   align-items: center;
+  justify-content: space-between;
   gap: 16px;
-  min-height: 52px;
+  min-height: 44px;
 }
 
 .an-desktop-search {
-  grid-column: 2;
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 44px;
-  padding: 0 14px;
-  border-radius: 999px;
-  background: var(--an-surface);
-  box-shadow: var(--an-shadow);
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: var(--an-fill);
+  color: var(--an-muted);
 }
 
 .an-desktop-search input {
   flex: 1;
   border: 0;
   background: transparent;
-  color: inherit;
+  color: var(--an-ink);
   font: inherit;
   outline: none;
 }
 
-.an-desktop-upload {
-  grid-column: 3;
-  justify-self: end;
-  margin-right: 48px;
-  background: linear-gradient(145deg, #c46a4a, #8c4a32);
-  color: white;
-}
-
-.an-topbar--desktop .an-desktop-bar {
-  position: relative;
-}
-
-.an-topbar--desktop .an-avatar {
-  position: absolute;
-  right: 0;
-  top: 8px;
-}
-
-.an-desktop-bar .an-avatar {
-  justify-self: end;
+.an-desktop-actions,
+.an-topbar__left,
+.an-topbar__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .an-topbar__row {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: space-between;
-  min-height: 36px;
+  min-height: 44px;
 }
 
-.an-topbar__wordmark {
-  margin: 0 auto 0 0;
-  font-size: 0.95rem;
-  color: var(--an-brass);
+.an-topbar__actions {
+  justify-content: flex-end;
+}
+
+.an-topbar__compact-title {
+  font-size: 17px;
+  font-weight: 600;
 }
 
 .an-topbar__title {
-  margin: 4px 0 0;
-  font-size: 2.15rem;
-  line-height: 1;
-}
-
-.an-topbar--compact .an-topbar__title {
-  font-size: 1.15rem;
-}
-
-.an-avatar,
-.an-rail-toggle {
-  width: 36px;
-  height: 36px;
-  border: 0;
-  border-radius: 50%;
-  background: linear-gradient(145deg, var(--an-terracotta), var(--an-brass));
-  color: white;
+  margin: 2px 4px 4px;
+  font-size: 34px;
   font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
 }
 
-.an-rail-toggle {
+.an-text-btn {
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
   background: transparent;
-  color: var(--an-ink);
+  color: var(--an-blue);
+  font: inherit;
+  font-size: 17px;
+}
+
+.an-text-btn--icon {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
 }
 
 .an-rail {
-  background: var(--an-paper);
-  display: flex;
-  flex-direction: column;
+  background: var(--an-grouped);
 }
 
 .an-rail__brand {
   padding: 20px 18px 8px;
-  font-size: 1.35rem;
+  font-size: 22px;
+  font-weight: 700;
 }
 
 .an-rail:not(.an-rail--wide) .an-rail__brand {
@@ -449,7 +448,7 @@ onUnmounted(() => {
 
 .an-rail__nav {
   display: grid;
-  gap: 4px;
+  gap: 2px;
   padding: 8px;
 }
 
@@ -459,8 +458,8 @@ onUnmounted(() => {
   gap: 12px;
   min-height: 44px;
   padding: 0 12px;
-  border-radius: 12px;
-  color: var(--an-muted);
+  border-radius: 10px;
+  color: var(--an-ink);
   text-decoration: none;
 }
 
@@ -474,8 +473,8 @@ onUnmounted(() => {
 }
 
 .an-rail__item.is-active {
-  background: color-mix(in srgb, var(--an-terracotta) 14%, transparent);
-  color: var(--an-terracotta);
+  background: color-mix(in srgb, var(--an-blue) 14%, transparent);
+  color: var(--an-blue);
 }
 
 .an-rail__foot {
@@ -492,7 +491,6 @@ onUnmounted(() => {
 .an-rail__user {
   display: flex;
   align-items: center;
-  gap: 10px;
   width: 100%;
   border: 0;
   background: transparent;
@@ -505,54 +503,31 @@ onUnmounted(() => {
   color: var(--an-muted);
 }
 
-.an-tabbar__item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  min-height: 52px;
-  color: var(--an-muted);
-  font-size: 0.68rem;
-  text-decoration: none;
-}
-
-.an-tabbar__pill {
-  display: grid;
-  place-items: center;
-  min-width: 52px;
-  height: 30px;
-  border-radius: 999px;
-}
-
-.an-tabbar__item.router-link-active {
-  color: var(--an-terracotta);
-}
-
-.an-tabbar__item.router-link-active .an-tabbar__pill {
-  background: color-mix(in srgb, var(--an-terracotta) 16%, transparent);
-}
-
 .an-tabbar {
   padding-bottom: var(--an-safe-bottom);
+  border-top: 0.5px solid var(--an-line);
 }
 
 .an-tabbar__nav {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  min-height: 64px;
+  min-height: 50px;
 }
 
-.an-fab {
-  position: fixed;
-  right: 16px;
-  bottom: calc(var(--an-tabbar) + 12px);
-  z-index: 20;
-  width: 58px;
-  height: 58px;
-  color: white;
-  background: linear-gradient(145deg, #c46a4a, #8c4a32) !important;
-  box-shadow: 0 12px 24px rgba(140, 74, 50, 0.35);
+.an-tabbar__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-height: 50px;
+  color: var(--an-muted);
+  font-size: 10px;
+  text-decoration: none;
+}
+
+.an-tabbar__item.router-link-active {
+  color: var(--an-blue);
 }
 
 .an-drop-overlay {
@@ -561,21 +536,21 @@ onUnmounted(() => {
   z-index: 8000;
   display: grid;
   place-items: center;
-  background: rgba(20, 14, 10, 0.46);
+  background: rgba(0, 0, 0, 0.4);
   backdrop-filter: blur(8px);
 }
 
 .an-drop-overlay__card {
   width: min(420px, calc(100% - 32px));
-  padding: 32px 24px;
-  border-radius: 24px;
+  padding: 28px 20px;
+  border-radius: 14px;
   background: var(--an-surface);
   text-align: center;
-  box-shadow: var(--an-shadow);
 }
 
 .an-drop-overlay__card h2 {
   margin: 10px 0 6px;
+  font-size: 20px;
 }
 
 .an-file-input {
