@@ -31,7 +31,7 @@
     <div class="an-login__hero">
       <img
         class="an-login__logo"
-        src="/icons/apple-icon-180x180.png"
+        src="/icons/apple-icon-180x180.png?v=2"
         width="72"
         height="72"
         alt=""
