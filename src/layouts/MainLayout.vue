@@ -64,7 +64,8 @@
 
     <q-drawer
       v-if="showRail && !gallery.viewerOpen"
-      show-if-above
+      :model-value="true"
+      :breakpoint="0"
       :width="railWidth"
       class="an-rail"
       :class="{ 'an-rail--wide': isDesktop || tabletRailOpen }"
@@ -130,7 +131,10 @@
           class="an-tabbar__item"
         >
           <span class="an-tabbar__pill">
-            <q-icon :name="tab.icon" size="22px" />
+            <q-icon
+              :name="route.path.startsWith(tab.to) ? tab.icon : tab.outline"
+              size="22px"
+            />
           </span>
           <span>{{ tab.label }}</span>
         </router-link>
@@ -203,10 +207,20 @@ const initials = computed(() => {
 })
 
 const tabItems = computed(() => [
-  { to: '/timeline', label: 'Photos', icon: 'photo_library' },
-  { to: '/albums', label: 'Albums', icon: 'photo_album' },
-  { to: '/shared', label: 'Shared', icon: 'group' },
-  { to: '/search', label: 'Search', icon: 'search' }
+  {
+    to: '/timeline',
+    label: 'Photos',
+    icon: 'photo_library',
+    outline: 'o_photo_library'
+  },
+  {
+    to: '/albums',
+    label: 'Albums',
+    icon: 'photo_album',
+    outline: 'o_photo_album'
+  },
+  { to: '/shared', label: 'Shared', icon: 'group', outline: 'o_group' },
+  { to: '/search', label: 'Search', icon: 'search', outline: 'o_search' }
 ])
 
 const railItems = computed(() => [

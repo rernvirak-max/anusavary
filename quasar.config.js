@@ -9,7 +9,7 @@ export default defineConfig(() => {
 
     css: ['app.scss'],
 
-    extras: ['material-icons'],
+    extras: ['material-icons', 'material-icons-outlined'],
 
     build: {
       vueRouterMode: 'history',

@@ -277,6 +277,8 @@ function pinchDistance(event) {
 }
 
 .an-viewer__stage img {
+  width: auto;
+  height: auto;
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
