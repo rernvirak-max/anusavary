@@ -82,18 +82,26 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import PhotoLibrary from '@/components/PhotoLibrary.vue'
 import { api, apiErrorMessage, unwrapList } from '@/services/api'
 import { useGalleryStore } from '@/stores/gallery'
 
 const gallery = useGalleryStore()
+const route = useRoute()
 const query = ref('')
 const chip = ref('')
 const items = ref([])
 const loading = ref(false)
 const error = ref('')
 const searched = ref(false)
+
+onMounted(() => {
+  if (typeof route.query.q === 'string' && route.query.q) {
+    runSearch(route.query.q)
+  }
+})
 
 async function runSearch(term) {
   query.value = term

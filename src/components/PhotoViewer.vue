@@ -1,6 +1,7 @@
 <template>
   <div
     class="an-viewer"
+    :class="{ 'an-viewer--desktop': isDesktop, 'an-viewer--info': infoOpen }"
     :style="bleedStyle"
     @click="toggleOverlay"
     @touchstart.passive="onTouchStart"
@@ -91,7 +92,7 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useQuasar } from 'quasar'
 import { apiBaseUrl } from '@/services/api'
 import { useGalleryStore } from '@/stores/gallery'
@@ -125,6 +126,20 @@ const bleedStyle = computed(() =>
     ? { '--an-bleed': `url("${webSrc.value}")` }
     : { '--an-bleed': 'none' }
 )
+const isDesktop = computed(() => $q.screen.width >= 1024)
+
+function onKey(event) {
+  if (event.key === 'Escape') {
+    if (infoOpen.value) infoOpen.value = false
+    else close()
+  }
+  if (event.key === 'ArrowRight') gallery.stepViewer(1)
+  if (event.key === 'ArrowLeft') gallery.stepViewer(-1)
+  if (event.key === 'i' || event.key === 'I') infoOpen.value = !infoOpen.value
+}
+
+onMounted(() => window.addEventListener('keydown', onKey))
+onUnmounted(() => window.removeEventListener('keydown', onKey))
 
 function close() {
   gallery.closeViewer()
@@ -284,6 +299,27 @@ function pinchDistance(event) {
   background: #1a1613;
   border-radius: 24px 24px 0 0;
   box-shadow: 0 -16px 40px rgba(0, 0, 0, 0.35);
+}
+
+@media (min-width: 1024px) {
+  .an-viewer--info .an-viewer__stage,
+  .an-viewer--info .an-viewer__bar,
+  .an-viewer--info .an-viewer__top {
+    right: 360px;
+  }
+
+  .an-viewer__info {
+    top: 0;
+    left: auto;
+    width: 360px;
+    max-height: none;
+    border-radius: 0;
+    padding: 28px 22px;
+  }
+
+  .an-viewer__handle {
+    display: none;
+  }
 }
 
 .an-viewer__handle {

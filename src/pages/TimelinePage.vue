@@ -1,7 +1,7 @@
 <template>
   <q-page class="an-gallery-page">
     <PhotoLibrary
-      :photos="items"
+      :photos="visibleItems"
       :loading="loading"
       :error="error"
       empty-title="No photos in this library yet"
@@ -24,13 +24,25 @@
 </template>
 
 <script setup>
+import { computed } from 'vue'
+import { useRoute } from 'vue-router'
 import PhotoLibrary from '@/components/PhotoLibrary.vue'
 import { getJson, useArchiveList } from '@/composables/useArchiveList'
 import { useAuthStore } from '@/stores/auth'
+import { useGalleryStore } from '@/stores/gallery'
 
 const auth = useAuthStore()
+const gallery = useGalleryStore()
+const route = useRoute()
 const { items, loading, error, load } = useArchiveList(
   () => getJson('/api/photos', { scope: 'all' }),
   'The timeline could not be loaded.'
 )
+
+const visibleItems = computed(() => {
+  if (route.query.view === 'favorites') {
+    return items.value.filter(photo => gallery.isFavorite(photo))
+  }
+  return items.value
+})
 </script>

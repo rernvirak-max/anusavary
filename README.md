@@ -74,7 +74,7 @@ The production build is a static SPA. No Node server is required at runtime.
 ## Roles in the UI
 
 - **Admin** sees Family in the account menu.
-- **Member** and **Admin** see the floating Upload button.
+- **Member** and **Admin** see Upload. On phones this is a floating + button; on desktop it is in the top bar. Dropping files anywhere in the window also starts an upload.
 - **Viewer** does not see Upload. Admin-only routes redirect to Photos.
 
-Under 1024 px the app uses a bottom tab bar: Photos, Albums, Shared and Search. From 1024 px it uses a left rail.
+Under 820 px the app uses a bottom tab bar: Photos, Albums, Shared and Search. From 820 px to 1023 px it uses a collapsible rail. From 1024 px it uses a full left sidebar and a wide top bar with search.

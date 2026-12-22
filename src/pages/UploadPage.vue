@@ -63,13 +63,20 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppPageHeader from '@/components/AppPageHeader.vue'
 import { api, apiErrorMessage, ensureCsrf } from '@/services/api'
+import { useDropStore } from '@/stores/drop'
 
+const drop = useDropStore()
 const fileInput = ref(null)
 const files = ref([])
+
+onMounted(() => {
+  const pending = drop.take()
+  if (pending.length) addFiles(pending)
+})
 const allowed = [
   'image/jpeg',
   'image/png',

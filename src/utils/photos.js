@@ -114,6 +114,51 @@ export function memoryCards(photos) {
     }))
 }
 
+export function photoAspect(photo) {
+  const width = Number(photo?.width)
+  const height = Number(photo?.height)
+  if (width > 0 && height > 0) return width / height
+  return 1
+}
+
+export function justifyRows(
+  photos,
+  containerWidth,
+  targetHeight = 168,
+  gap = 4
+) {
+  if (!containerWidth || !photos.length) return []
+  const rows = []
+  let row = []
+  let aspectSum = 0
+
+  const flush = last => {
+    if (!row.length) return
+    const gaps = gap * (row.length - 1)
+    const rawWidth = aspectSum * targetHeight
+    const scale = last ? 1 : (containerWidth - gaps) / Math.max(rawWidth, 1)
+    rows.push(
+      row.map(item => ({
+        photo: item.photo,
+        width: item.aspect * targetHeight * scale,
+        height: targetHeight * scale
+      }))
+    )
+    row = []
+    aspectSum = 0
+  }
+
+  for (const photo of photos) {
+    const aspect = photoAspect(photo)
+    row.push({ photo, aspect })
+    aspectSum += aspect
+    const width = aspectSum * targetHeight + gap * (row.length - 1)
+    if (width >= containerWidth) flush(false)
+  }
+  flush(true)
+  return rows
+}
+
 export function columnsForDensity(density, width) {
   if (density === 'years') return width >= 1024 ? 4 : 2
   if (density === 'months') {

@@ -93,7 +93,34 @@
           {{ group.label }}
           <small>{{ group.subtitle }}</small>
         </h2>
-        <div class="an-dense-grid" :class="`an-dense-grid--${gallery.density}`">
+        <div v-if="isDesktop" class="an-justified">
+          <div
+            v-for="(row, rowIndex) in justifiedRows(group.photos)"
+            :key="`${group.key}-${rowIndex}`"
+            class="an-justified__row"
+          >
+            <PhotoCell
+              v-for="item in row"
+              :key="photoId(item.photo)"
+              justified
+              :width-px="item.width"
+              :height-px="item.height"
+              :src="photoThumb(item.photo)"
+              :label="item.photo.caption || item.photo.original_name || 'Photo'"
+              :selecting="gallery.selecting"
+              :selected="gallery.isSelected(item.photo)"
+              @open="event => onOpen(item.photo, event)"
+              @check="event => onCheck(item.photo, event)"
+              @longpress="gallery.startSelect(item.photo)"
+              @dragenter="onDragEnter(item.photo)"
+            />
+          </div>
+        </div>
+        <div
+          v-else
+          class="an-dense-grid"
+          :class="`an-dense-grid--${gallery.density}`"
+        >
           <PhotoCell
             v-for="photo in visiblePhotos(group.photos)"
             :key="photoId(photo)"
@@ -101,7 +128,8 @@
             :label="photo.caption || photo.original_name || 'Photo'"
             :selecting="gallery.selecting"
             :selected="gallery.isSelected(photo)"
-            @open="onOpen(photo)"
+            @open="event => onOpen(photo, event)"
+            @check="event => onCheck(photo, event)"
             @longpress="gallery.startSelect(photo)"
             @dragenter="onDragEnter(photo)"
           />
@@ -154,6 +182,7 @@ import { useGalleryStore } from '@/stores/gallery'
 import {
   columnsForDensity,
   groupPhotos,
+  justifyRows,
   memoryCards,
   photoId,
   photoThumb
@@ -195,12 +224,17 @@ const columns = computed(() =>
 )
 const groups = computed(() => groupPhotos(props.photos, gallery.density))
 const memories = computed(() => memoryCards(props.photos))
+const isDesktop = computed(() => $q.screen.width >= 1024)
+const gridWidth = ref(960)
+let lastIndex = -1
+let dragSelecting = false
 
 watch(
   () => props.photos,
   photos => {
     gallery.setPhotos(photos)
     renderLimit.value = 80
+    measureGrid()
   },
   { immediate: true }
 )
@@ -209,17 +243,60 @@ function visiblePhotos(list) {
   return list.slice(0, renderLimit.value)
 }
 
-function onOpen(photo) {
+function photoIndex(photo) {
+  return props.photos.findIndex(
+    item => gallery.photoKey(item) === gallery.photoKey(photo)
+  )
+}
+
+function selectRange(photo) {
+  const end = photoIndex(photo)
+  if (lastIndex < 0 || end < 0) {
+    gallery.startSelect(photo)
+    lastIndex = end
+    return
+  }
+  const [from, to] = lastIndex < end ? [lastIndex, end] : [end, lastIndex]
+  gallery.selecting = true
+  for (let i = from; i <= to; i += 1) {
+    gallery.selectId(gallery.photoKey(props.photos[i]))
+  }
+}
+
+function onOpen(photo, event) {
+  if (event?.shiftKey) {
+    selectRange(photo)
+    return
+  }
   if (gallery.selecting) {
     gallery.toggleSelect(photo)
+    lastIndex = photoIndex(photo)
     return
   }
   gallery.setPhotos(props.photos)
   gallery.openViewer(photo)
 }
 
+function onCheck(photo, event) {
+  event?.preventDefault()
+  if (event?.shiftKey) {
+    selectRange(photo)
+    return
+  }
+  if (!gallery.selecting) gallery.startSelect(photo)
+  else gallery.toggleSelect(photo)
+  lastIndex = photoIndex(photo)
+}
+
 function onDragEnter(photo) {
-  if (gallery.selecting) gallery.selectId(gallery.photoKey(photo))
+  if (gallery.selecting || dragSelecting) {
+    gallery.selecting = true
+    gallery.selectId(gallery.photoKey(photo))
+  }
+}
+
+function justifiedRows(photos) {
+  return justifyRows(visiblePhotos(photos), gridWidth.value)
 }
 
 function notifySoon(action) {
@@ -298,8 +375,32 @@ function onScroll() {
   }
 }
 
-onMounted(() => window.addEventListener('scroll', onScroll, { passive: true }))
-onUnmounted(() => window.removeEventListener('scroll', onScroll))
+function measureGrid() {
+  const node = document.querySelector('.an-library__body')
+  if (node) gridWidth.value = Math.max(320, node.clientWidth - 8)
+}
+
+function onPointerDown() {
+  dragSelecting = true
+}
+
+function onPointerUp() {
+  dragSelecting = false
+}
+
+onMounted(() => {
+  window.addEventListener('scroll', onScroll, { passive: true })
+  window.addEventListener('resize', measureGrid)
+  window.addEventListener('pointerdown', onPointerDown)
+  window.addEventListener('pointerup', onPointerUp)
+  measureGrid()
+})
+onUnmounted(() => {
+  window.removeEventListener('scroll', onScroll)
+  window.removeEventListener('resize', measureGrid)
+  window.removeEventListener('pointerdown', onPointerDown)
+  window.removeEventListener('pointerup', onPointerUp)
+})
 </script>
 
 <style scoped>
@@ -424,6 +525,17 @@ onUnmounted(() => window.removeEventListener('scroll', onScroll))
 .an-dense-grid {
   padding: 0 4px;
   transition: gap 0.2s ease;
+}
+
+.an-justified {
+  display: grid;
+  gap: 4px;
+  padding: 0 8px 12px;
+}
+
+.an-justified__row {
+  display: flex;
+  gap: 4px;
 }
 
 .an-dense-grid {
