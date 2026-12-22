@@ -1,0 +1,40 @@
+{
+  "name": "anusavary",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Anusavary: private family photo archive (Quasar front end)",
+  "keywords": [
+    "anusavary",
+    "quasar",
+    "vue"
+  ],
+  "type": "module",
+  "scripts": {
+    "lint": "oxfmt && oxlint --fix",
+    "lint:check": "oxfmt --check && oxlint",
+    "dev": "quasar dev",
+    "build": "quasar build",
+    "postinstall": "quasar prepare --silent"
+  },
+  "dependencies": {
+    "@fontsource/fraunces": "^5.3.2",
+    "@fontsource/source-sans-3": "^5.3.2",
+    "@quasar/extras": "^2.1.0",
+    "axios": "^1.22.0",
+    "pinia": "^4.1.1",
+    "quasar": "^2.36.0",
+    "vue": "^3.5.22",
+    "vue-router": "^5.0.6"
+  },
+  "devDependencies": {
+    "@quasar/app-vite": "^3.10.4",
+    "autoprefixer": "^10.4.27",
+    "oxfmt": "^0.x",
+    "oxlint": "^1.x",
+    "postcss": "^8.5.8"
+  },
+  "engines": {
+    "node": ">= 26 || ^24 || ^22.12"
+  },
+  "productName": "Anusavary"
+}

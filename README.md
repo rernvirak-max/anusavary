@@ -1,2 +1,80 @@
-# anusavary
-Anusavary: private family photo archive (Quasar front end)
+# Anusavary
+
+Private, self-hosted family photo archive. This repository is the Quasar (Vue 3) SPA. The Laravel API lives in [rernvirak-max/anusavary-engine](https://github.com/rernvirak-max/anusavary-engine).
+
+## Requirements
+
+- Node.js 22.12 or newer
+- npm
+- The Laravel API running locally (Laravel Herd is the expected setup)
+
+## Local setup
+
+1. Copy the environment file and point it at the Herd API:
+
+```bash
+cp .env.example .env
+```
+
+`.env.example` uses `https://anusavary-engine.test`. Change `QCLI_API_URL` if your Herd site uses another `.test` domain. Do not add a trailing slash.
+
+2. Install and start the SPA:
+
+```bash
+npm install
+npm run dev
+```
+
+The app runs at `http://localhost:9000`.
+
+3. On the API, Sanctum SPA auth needs credentialed cookies:
+
+- `SANCTUM_STATEFUL_DOMAINS` includes `localhost:9000`
+- CORS allows `http://localhost:9000` with credentials
+- Session cookies work across the SPA origin and the `.test` API origin (`SameSite=None; Secure` if the API is HTTPS)
+
+The SPA calls:
+
+- `GET /sanctum/csrf-cookie`
+- `POST /api/login`
+- `POST /api/logout`
+- `GET /api/me` (user with `role` of `admin`, `member` or `viewer`)
+
+There is no public sign-up page. Accounts are invite-only.
+
+## Scripts
+
+```bash
+npm run lint        # format and lint
+npm run lint:check  # check only
+npm run build       # production SPA in dist/spa
+```
+
+## Environment variables
+
+| Name           | Purpose                                                                                                                               |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `QCLI_API_URL` | Laravel API origin, for example `https://anusavary-engine.test` locally or the Coolify API URL in production. Baked in at build time. |
+
+Quasar only exposes client env vars with the `QCLI_` prefix.
+
+## Coolify (static SPA)
+
+Do not deploy from this change set unless you choose to later. When you do:
+
+1. Create a static site (or Nixpacks/static) from this repo.
+2. Build command: `npm ci && npm run build`
+3. Publish directory: `dist/spa`
+4. Set `QCLI_API_URL` to the public API origin **before** the build.
+5. Serve `index.html` for unknown paths (history mode), for example `try_files $uri /index.html`.
+6. Keep the API on its own Coolify service. Configure Sanctum stateful domains and CORS for the SPA origin.
+
+The production build is a static SPA. No Node server is required at runtime.
+
+## Roles in the UI
+
+- **Admin** sees Family in the drawer or More menu.
+- **Member** and **Admin** see Upload.
+- **Viewer** does not see Upload. Admin-only routes redirect to the Timeline.
+
+Under 1024 px the app uses a bottom tab bar: Timeline, Albums, Search, Upload (if allowed) and More. From 1024 px it uses a side drawer.
