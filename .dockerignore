@@ -1,0 +1,10 @@
+.git
+.github
+node_modules
+dist
+.quasar
+.env
+.env.*
+!.env.example
+npm-debug.log*
+README.md

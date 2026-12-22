@@ -58,18 +58,15 @@ npm run build       # production SPA in dist/spa
 
 Quasar only exposes client env vars with the `QCLI_` prefix.
 
-## Coolify (static SPA)
+## Deploy
 
-Do not deploy from this change set unless you choose to later. When you do:
+GitHub Actions builds the SPA image and pushes it to `ghcr.io/rernvirak-max/anusavary` with tags `latest` and the short commit SHA. The workflow runs on push to `main` and on manual dispatch. Coolify pulls that image and does not build the app.
 
-1. Create a static site (or Nixpacks/static) from this repo.
-2. Build command: `npm ci && npm run build`
-3. Publish directory: `dist/spa`
-4. Set `QCLI_API_URL` to the public API origin **before** the build.
-5. Serve `index.html` for unknown paths (history mode), for example `try_files $uri /index.html`.
-6. Keep the API on its own Coolify service. Configure Sanctum stateful domains and CORS for the SPA origin.
+The image build arg `QCLI_API_URL` defaults to `https://photos-api.mxlab.site` and is baked in at build time. nginx serves `dist/spa` on port 80, falls unknown paths back to `index.html`, and answers `/` for the Coolify healthcheck.
 
-The production build is a static SPA. No Node server is required at runtime.
+After a successful push, the workflow calls Coolify only when the repository secrets `COOLIFY_URL` and `COOLIFY_TOKEN` are set. If either secret is missing, the deploy step is skipped.
+
+Keep the API on its own Coolify service. Configure Sanctum stateful domains and CORS for the SPA origin.
 
 ## Roles in the UI
 
