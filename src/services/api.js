@@ -8,6 +8,7 @@ export const apiBaseUrl = String(import.meta.env.QCLI_API_URL || '').replace(
 export const api = axios.create({
   baseURL: apiBaseUrl,
   withCredentials: true,
+  withXSRFToken: true,
   headers: {
     Accept: 'application/json',
     'X-Requested-With': 'XMLHttpRequest'
