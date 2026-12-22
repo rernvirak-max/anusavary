@@ -166,6 +166,9 @@
         <strong>{{ gallery.selectedCount }} selected</strong>
       </div>
       <div class="an-selectbar__actions">
+        <button v-if="auth.canUpload" type="button" @click="dateOpen = true">
+          Set date
+        </button>
         <button type="button" @click="notifySoon('Add to album')">Album</button>
         <button type="button" @click="notifySoon('Share')">Share</button>
         <button type="button" @click="notifySoon('Download')">Download</button>
@@ -174,16 +177,29 @@
     </div>
 
     <PhotoViewer v-if="gallery.viewerOpen" />
+    <DatePickerSheet
+      :open="dateOpen"
+      @close="dateOpen = false"
+      @save="saveBulkDate"
+    />
+    <div v-if="bulkSummary" class="an-bulk-summary" role="status">
+      <p>{{ bulkSummary }}</p>
+      <button type="button" @click="bulkSummary = ''">Close</button>
+    </div>
   </div>
 </template>
 
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
+import DatePickerSheet from '@/components/DatePickerSheet.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import PhotoCell from '@/components/PhotoCell.vue'
 import PhotoGridSkeleton from '@/components/PhotoGridSkeleton.vue'
 import PhotoViewer from '@/components/PhotoViewer.vue'
+import { apiErrorMessage, ensureCsrf } from '@/services/api'
+import { bulkUpdatePhotos } from '@/services/photos'
+import { dateOptimistic, datePayload } from '@/utils/photos'
 import { useAuthStore } from '@/stores/auth'
 import { useGalleryStore } from '@/stores/gallery'
 import {
@@ -220,6 +236,8 @@ const pullDistance = ref(0)
 const scrubbing = ref(false)
 const scrubLabel = ref('')
 const renderLimit = ref(80)
+const dateOpen = ref(false)
+const bulkSummary = ref('')
 let touchStartY = 0
 let pinchStart = 0
 
@@ -307,6 +325,47 @@ function onDragEnter(photo) {
 
 function justifiedRows(photos) {
   return justifyRows(visiblePhotos(photos), gridWidth.value)
+}
+
+async function saveBulkDate(draft) {
+  dateOpen.value = false
+  const ids = [...gallery.selectedIds]
+  const fields = datePayload(draft)
+  const optimistic = dateOptimistic(draft)
+  for (const id of ids) {
+    const current = props.photos.find(
+      photo => String(photo.uuid || photo.id) === id
+    )
+    if (current) gallery.replacePhoto({ ...current, ...optimistic })
+  }
+  try {
+    await ensureCsrf()
+    const results = await bulkUpdatePhotos(ids, fields)
+    for (const row of results) {
+      if (row.photo) gallery.replacePhoto(row.photo)
+    }
+    const updated = results.filter(row => row.status === 'updated').length
+    const forbidden = results.filter(row => row.status === 'forbidden').length
+    const missing = results.filter(row => row.status === 'not_found').length
+    const parts = [`Set date on ${updated} photo${updated === 1 ? '' : 's'}`]
+    if (forbidden) {
+      parts.push(
+        `${forbidden} could not be edited because you do not own ${forbidden === 1 ? 'it' : 'them'}`
+      )
+    }
+    if (missing) {
+      parts.push(`${missing} ${missing === 1 ? 'was' : 'were'} not found`)
+    }
+    bulkSummary.value = `${parts.join('. ')}.`
+    gallery.clearSelect()
+    emit('refresh')
+  } catch (error) {
+    bulkSummary.value = apiErrorMessage(
+      error,
+      'The date could not be set on the selected photos.'
+    )
+    emit('refresh')
+  }
 }
 
 function notifySoon(action) {
@@ -660,6 +719,25 @@ onUnmounted(() => {
   border: 0;
   background: transparent;
   color: var(--an-ink);
+}
+
+.an-selectbar__actions {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.an-bulk-summary {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: calc(var(--an-tabbar) + 12px);
+  z-index: 3200;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--an-ink);
+  color: var(--an-paper);
 }
 
 @media (min-width: 1024px) {

@@ -75,7 +75,7 @@ The production build is a static SPA. No Node server is required at runtime.
 
 - **Admin** sees Family in the account menu.
 - **Member** and **Admin** see Upload. On phones the + button opens the photo picker. On desktop, Upload opens a file dialog, and dropping files on the window opens the same upload sheet. New uploads stay Private.
-- Upload reads `GET /api/uploads/limits`, creates a batch with `POST /api/upload-batches`, then posts each file to `POST /api/uploads` with `batch_id`. The Photos grid uses paginated `GET /api/photos` and authenticated thumb/web URLs. Processing retry is `POST /api/photos/{uuid}/processing/retry`.
+- Upload reads `GET /api/uploads/limits`, creates a batch with `POST /api/upload-batches`, then posts each file to `POST /api/uploads` with `batch_id`. The Photos grid uses paginated `GET /api/photos` and authenticated thumb/web URLs. Processing retry is `POST /api/photos/{uuid}/processing/retry`. Dates, captions, and stories save with `PATCH /api/photos/{uuid}`. A multi-select date uses `POST /api/photos/bulk` with `photo_ids`. `GET /api/photos` also accepts `year` and `decade` overlap filters.
 - **Viewer** does not see Upload. Admin-only routes redirect to Photos.
 
 Under 820 px the app uses a bottom tab bar: Photos, Albums, Shared and Search. From 820 px to 1023 px it uses a collapsible rail. From 1024 px it uses a full left sidebar and a wide top bar with search.

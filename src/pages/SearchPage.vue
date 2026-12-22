@@ -111,7 +111,15 @@ async function runSearch(term) {
   error.value = ''
   searched.value = true
   try {
-    const result = await listPhotos({ scope: 'all', q: term || undefined })
+    const text = String(term || '').trim()
+    const yearMatch = text.match(/^(\d{4})$/)
+    const decadeMatch = text.match(/^(\d{3})0s$/i)
+    const result = await listPhotos({
+      scope: 'all',
+      q: yearMatch || decadeMatch ? undefined : text || undefined,
+      year: yearMatch ? Number(yearMatch[1]) : undefined,
+      decade: decadeMatch ? Number(`${decadeMatch[1]}0`) : undefined
+    })
     items.value = result.photos
   } catch (err) {
     items.value = []

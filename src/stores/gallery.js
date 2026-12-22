@@ -34,6 +34,13 @@ export const useGalleryStore = defineStore('gallery', {
       this.photos = photos
     },
 
+    replacePhoto(photo) {
+      const key = this.photoKey(photo)
+      this.photos = this.photos.map(item =>
+        this.photoKey(item) === key ? { ...item, ...photo } : item
+      )
+    },
+
     photoKey(photo) {
       return String(photo?.uuid || photo?.id || '')
     },

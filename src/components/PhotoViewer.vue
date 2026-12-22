@@ -67,7 +67,20 @@
         @click="infoOpen = false"
       />
       <h2 class="an-display">Details</h2>
-      <p><strong>Date</strong> {{ dateLabel }}</p>
+      <p class="an-viewer__date">
+        <strong>Date</strong> {{ dateLabel }}
+        <span v-if="sourceLabel" class="an-viewer__badge">{{
+          sourceLabel
+        }}</span>
+      </p>
+      <button
+        v-if="canEdit && !editing"
+        type="button"
+        class="an-viewer__edit"
+        @click="startEdit"
+      >
+        Edit
+      </button>
       <p
         ><strong>Place</strong>
         {{ photo?.place?.name || photo?.place_name || 'No place yet' }}</p
@@ -83,25 +96,75 @@
         <span v-if="photo?.mime_type"> · {{ photo.mime_type }}</span>
         <span v-if="photo?.size_bytes"> · {{ photo.size_bytes }} bytes</span>
       </p>
-      <p class="an-muted">{{ photo?.caption || 'No caption yet' }}</p>
-      <p class="an-muted">{{
-        photo?.story || 'A longer story can be written here.'
-      }}</p>
+      <template v-if="editing">
+        <label class="an-viewer__field">
+          Caption
+          <textarea
+            v-model="captionDraft"
+            rows="2"
+            maxlength="255"
+            @input="grow"
+          />
+        </label>
+        <label class="an-viewer__field">
+          Story
+          <textarea
+            v-model="storyDraft"
+            rows="3"
+            maxlength="10000"
+            @input="grow"
+          />
+        </label>
+        <div class="an-viewer__edit-actions">
+          <button type="button" @click="dateOpen = true">Set date</button>
+          <button type="button" @click="cancelEdit">Cancel</button>
+          <button type="button" @click="saveEdit">Save</button>
+        </div>
+        <p v-if="saveError" class="an-viewer__error">{{ saveError }}</p>
+      </template>
+      <template v-else>
+        <p class="an-muted">{{ photo?.caption || 'No caption yet' }}</p>
+        <p class="an-muted">{{
+          photo?.story || 'A longer story can be written here.'
+        }}</p>
+      </template>
     </section>
+    <DatePickerSheet
+      :open="dateOpen"
+      :photo="photo"
+      @close="dateOpen = false"
+      @save="saveDate"
+    />
   </div>
 </template>
 
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useQuasar } from 'quasar'
-import { apiBaseUrl } from '@/services/api'
+import DatePickerSheet from '@/components/DatePickerSheet.vue'
+import { apiBaseUrl, apiErrorMessage, ensureCsrf } from '@/services/api'
+import { updatePhoto } from '@/services/photos'
+import { useAuthStore } from '@/stores/auth'
 import { useGalleryStore } from '@/stores/gallery'
-import { photoDateLabel, photoId, photoWeb } from '@/utils/photos'
+import {
+  dateOptimistic,
+  datePayload,
+  dateSourceLabel,
+  photoDateLabel,
+  photoId,
+  photoWeb
+} from '@/utils/photos'
 
 const $q = useQuasar()
+const auth = useAuthStore()
 const gallery = useGalleryStore()
 const overlay = ref(true)
 const infoOpen = ref(false)
+const editing = ref(false)
+const dateOpen = ref(false)
+const captionDraft = ref('')
+const storyDraft = ref('')
+const saveError = ref('')
 const scale = ref(1)
 const dragX = ref(0)
 const dragY = ref(0)
@@ -112,6 +175,12 @@ let pinchStart = 0
 const photo = computed(() => gallery.viewerPhoto)
 const webSrc = computed(() => photoWeb(photo.value))
 const dateLabel = computed(() => photoDateLabel(photo.value || {}))
+const sourceLabel = computed(() => dateSourceLabel(photo.value || {}))
+const canEdit = computed(() => {
+  if (!auth.canUpload || !photo.value) return false
+  if (auth.isAdmin) return true
+  return String(photo.value.owner_id) === String(auth.user?.id)
+})
 const peopleLabel = computed(() => {
   const people = photo.value?.people
   if (!Array.isArray(people) || people.length === 0)
@@ -144,7 +213,74 @@ onMounted(() => window.addEventListener('keydown', onKey))
 onUnmounted(() => window.removeEventListener('keydown', onKey))
 
 function close() {
+  editing.value = false
+  dateOpen.value = false
   gallery.closeViewer()
+}
+
+function startEdit() {
+  captionDraft.value = photo.value?.caption || ''
+  storyDraft.value = photo.value?.story || ''
+  saveError.value = ''
+  editing.value = true
+}
+
+function cancelEdit() {
+  editing.value = false
+  saveError.value = ''
+}
+
+function grow(event) {
+  const field = event.target
+  field.style.height = 'auto'
+  field.style.height = `${field.scrollHeight}px`
+}
+
+async function persist(fields) {
+  const current = photo.value
+  if (!current) return
+  const previous = { ...current }
+  gallery.replacePhoto({ ...current, ...fields })
+  try {
+    await ensureCsrf()
+    const saved = await updatePhoto(photoId(current), fields)
+    if (saved) gallery.replacePhoto(saved)
+    saveError.value = ''
+  } catch (error) {
+    gallery.replacePhoto(previous)
+    saveError.value = apiErrorMessage(error, 'This photo could not be saved.')
+    throw error
+  }
+}
+
+async function saveEdit() {
+  try {
+    await persist({
+      caption: captionDraft.value,
+      story: storyDraft.value
+    })
+    editing.value = false
+  } catch {
+    // The previous caption and story are restored above.
+  }
+}
+
+async function saveDate(draft) {
+  const current = photo.value
+  if (!current) return
+  const previous = { ...current }
+  gallery.replacePhoto({ ...current, ...dateOptimistic(draft) })
+  try {
+    await ensureCsrf()
+    const saved = await updatePhoto(photoId(current), datePayload(draft))
+    if (saved) gallery.replacePhoto(saved)
+    saveError.value = ''
+    dateOpen.value = false
+  } catch (error) {
+    gallery.replacePhoto(previous)
+    saveError.value = apiErrorMessage(error, 'This photo could not be saved.')
+    dateOpen.value = false
+  }
 }
 
 function toggleOverlay() {
@@ -334,5 +470,48 @@ function pinchDistance(event) {
   border: 0;
   border-radius: 999px;
   background: #5a5148;
+}
+
+.an-viewer__badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #3a322c;
+  color: #f6eee4;
+  font-size: 0.72rem;
+}
+
+.an-viewer__edit,
+.an-viewer__edit-actions button {
+  min-height: 40px;
+  margin-top: 8px;
+  border: 0;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+}
+
+.an-viewer__field {
+  display: grid;
+  gap: 4px;
+  margin-top: 10px;
+  font-family: var(--an-font-body);
+}
+
+.an-viewer__field textarea {
+  width: 100%;
+  resize: none;
+  overflow: hidden;
+  padding: 8px 10px;
+  border: 1px solid #5a5148;
+  border-radius: 12px;
+  background: #241e1a;
+  color: #fff;
+  font: inherit;
+}
+
+.an-viewer__error {
+  color: #e09a78;
 }
 </style>

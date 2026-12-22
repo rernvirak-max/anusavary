@@ -25,7 +25,10 @@ export function normalizePhoto(raw) {
     web_url: raw.web_url || (id ? variantUrl({ uuid: id }, 'web') : ''),
     original_url:
       raw.original_url || (id ? variantUrl({ uuid: id }, 'original') : ''),
-    owner_id: raw.owner_id ?? null
+    owner_id: raw.owner_id ?? null,
+    date_approximate: Boolean(raw.date_approximate),
+    caption: raw.caption ?? '',
+    story: raw.story ?? ''
   }
 }
 
@@ -44,14 +47,18 @@ export async function listPhotos({
   scope = 'all',
   page = 1,
   perPage = 50,
-  q
+  q,
+  year,
+  decade
 } = {}) {
   const { data } = await api.get('/api/photos', {
     params: {
       scope: SCOPES.has(scope) ? scope : 'all',
       page,
       per_page: perPage,
-      q: q || undefined
+      q: q || undefined,
+      year: year || undefined,
+      decade: decade || undefined
     }
   })
   return normalizePhotoPage(data)
@@ -70,4 +77,30 @@ export async function retryPhoto(id) {
 export async function updatePhoto(id, fields) {
   const { data } = await api.patch(`/api/photos/${id}`, fields)
   return normalizePhoto(unwrapRecord(data))
+}
+
+export function normalizeBulkResults(payload) {
+  const rows = Array.isArray(payload?.results)
+    ? payload.results
+    : Array.isArray(payload?.data)
+      ? payload.data
+      : []
+  return rows.map(row => {
+    const status = String(row.status || '').toLowerCase()
+    const known = ['updated', 'forbidden', 'not_found']
+    return {
+      id: String(row.photo_id || row.uuid || row.id || ''),
+      status: known.includes(status) ? status : 'not_found',
+      message: row.message || '',
+      photo: row.photo ? normalizePhoto(row.photo) : null
+    }
+  })
+}
+
+export async function bulkUpdatePhotos(ids, fields) {
+  const { data } = await api.post('/api/photos/bulk', {
+    photo_ids: ids,
+    ...fields
+  })
+  return normalizeBulkResults(data)
 }

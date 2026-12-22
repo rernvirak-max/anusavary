@@ -23,33 +23,174 @@ export function photoWeb(photo) {
 }
 
 export function photoDate(photo) {
-  return (
-    photo?.taken_start ||
-    photo?.takenStart ||
-    photo?.date ||
-    photo?.created_at ||
-    ''
-  )
+  if (photo?.date_precision === 'unknown') return ''
+  return photo?.taken_start || photo?.takenStart || photo?.date || ''
+}
+
+const MONTHS = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec'
+]
+
+function pad(value) {
+  return String(value).padStart(2, '0')
+}
+
+export function previewDateLabel({ precision, year, month, day, approximate }) {
+  if (precision === 'unknown' || !year) return 'Unknown date'
+  if (precision === 'decade') return `${Math.floor(Number(year) / 10) * 10}s`
+  if (precision === 'year' || precision === 'circa') {
+    return approximate || precision === 'circa'
+      ? `around ${year}`
+      : String(year)
+  }
+  if (precision === 'month') {
+    const name = MONTHS[Number(month) - 1] || ''
+    return `${name} ${year}`.trim()
+  }
+  const monthName = MONTHS[Number(month) - 1]
+  if (!monthName || !day) return 'Unknown date'
+  return `${Number(day)} ${monthName} ${year}`
+}
+
+export function datePayload(draft) {
+  if (draft.precision === 'unknown') {
+    return {
+      date_precision: 'unknown',
+      date_approximate: false
+    }
+  }
+  const year = Number(draft.year)
+  const month = Number(draft.month) || 1
+  const day = Number(draft.day) || 1
+  if (draft.precision === 'decade') {
+    const decade = Math.floor(year / 10) * 10
+    return {
+      date_precision: 'decade',
+      date_approximate: false,
+      decade,
+      year: decade
+    }
+  }
+  if (draft.precision === 'year' || draft.precision === 'circa') {
+    const approximate =
+      Boolean(draft.approximate) || draft.precision === 'circa'
+    return {
+      date_precision: approximate ? 'circa' : 'year',
+      date_approximate: approximate,
+      year
+    }
+  }
+  if (draft.precision === 'month') {
+    return {
+      date_precision: 'month',
+      date_approximate: false,
+      year,
+      month
+    }
+  }
+  return {
+    date_precision: 'day',
+    date_approximate: false,
+    year,
+    month,
+    day,
+    date: `${year}-${pad(month)}-${pad(day)}`
+  }
+}
+
+export function dateOptimistic(draft) {
+  const label = previewDateLabel(draft)
+  const payload = datePayload(draft)
+  if (payload.date_precision === 'unknown') {
+    return {
+      ...payload,
+      date_label: label,
+      date_source: 'manual',
+      taken_start: null,
+      taken_end: null
+    }
+  }
+  const year = Number(draft.year)
+  const month = Number(draft.month) || 1
+  const day = Number(draft.day) || 1
+  let start
+  let end
+  if (payload.date_precision === 'decade') {
+    const decade = Math.floor(year / 10) * 10
+    start = `${decade}-01-01`
+    end = `${decade + 9}-12-31`
+  } else if (payload.date_precision === 'circa') {
+    start = `${year - 1}-01-01`
+    end = `${year + 1}-12-31`
+  } else if (payload.date_precision === 'year') {
+    start = `${year}-01-01`
+    end = `${year}-12-31`
+  } else if (payload.date_precision === 'month') {
+    const last = new Date(year, month, 0).getDate()
+    start = `${year}-${pad(month)}-01`
+    end = `${year}-${pad(month)}-${pad(last)}`
+  } else {
+    start = `${year}-${pad(month)}-${pad(day)}`
+    end = start
+  }
+  return {
+    ...payload,
+    date_label: label,
+    date_source: 'manual',
+    taken_start: start,
+    taken_end: end
+  }
 }
 
 export function photoDateLabel(photo) {
   if (photo?.date_label) return photo.date_label
+  if (photo?.date_precision === 'unknown') return 'Unknown date'
   const raw = photoDate(photo)
-  if (!raw) return 'Undated'
+  if (!raw) return 'Unknown date'
   const date = new Date(raw)
   if (Number.isNaN(date.getTime())) return String(raw)
-  return date.toLocaleDateString(undefined, {
+  const label = date.toLocaleDateString(undefined, {
     day: 'numeric',
     month: 'long',
     year: 'numeric'
   })
+  return photo?.date_approximate ? `around ${label}` : label
+}
+
+export function dateSourceLabel(photo) {
+  if (photo?.date_source === 'manual') return 'set by hand'
+  if (photo?.date_source === 'exif') return 'from photo'
+  return ''
 }
 
 function groupKey(photo, density) {
+  const precision = photo?.date_precision
+  if (precision === 'unknown' || (!photoDate(photo) && !photo?.date_label)) {
+    return 'Unknown date'
+  }
+  if (
+    photo?.date_approximate ||
+    precision === 'circa' ||
+    precision === 'decade' ||
+    precision === 'year' ||
+    precision === 'month'
+  ) {
+    return photoDateLabel(photo)
+  }
   const raw = photoDate(photo)
-  if (!raw) return 'Undated'
   const date = new Date(raw)
-  if (Number.isNaN(date.getTime())) return 'Undated'
+  if (Number.isNaN(date.getTime())) return photoDateLabel(photo)
   if (density === 'years') return String(date.getFullYear())
   if (density === 'months') {
     return date.toLocaleDateString(undefined, {
@@ -80,6 +221,11 @@ export function groupPhotos(photos, density) {
     const place = photo?.place?.name || photo?.place_name
     if (place) group.places.add(place)
   }
+  groups.sort((a, b) => {
+    if (a.key === 'Unknown date') return 1
+    if (b.key === 'Unknown date') return -1
+    return 0
+  })
   return groups.map(group => ({
     ...group,
     count: group.photos.length,
