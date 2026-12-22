@@ -22,6 +22,7 @@ export default defineBoot(async ({ router }) => {
       return Promise.reject(error)
     }
   )
+  auth.restoreSession()
   await auth.fetchMe()
 
   router.beforeEach(async to => {

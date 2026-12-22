@@ -1,6 +1,26 @@
 import { defineStore } from 'pinia'
 import { api, apiErrorMessage, ensureCsrf, unwrapRecord } from '@/services/api'
 
+const USER_KEY = 'anusavary-user'
+
+function readPersistedUser() {
+  try {
+    const raw = window.localStorage.getItem(USER_KEY)
+    return raw ? normalizeUser(JSON.parse(raw)) : null
+  } catch {
+    return null
+  }
+}
+
+function persistUser(user) {
+  try {
+    if (!user) window.localStorage.removeItem(USER_KEY)
+    else window.localStorage.setItem(USER_KEY, JSON.stringify(user))
+  } catch {
+    // Storage can be unavailable in private mode; the session cookie still works.
+  }
+}
+
 function normalizeUser(payload) {
   const raw = unwrapRecord(payload?.user ? payload : payload)
   const user = raw?.user && typeof raw.user === 'object' ? raw.user : raw
@@ -53,12 +73,24 @@ export const useAuthStore = defineStore('auth', {
   },
 
   actions: {
+    restoreSession() {
+      if (!this.user) this.user = readPersistedUser()
+    },
+
     async fetchMe() {
+      this.restoreSession()
       try {
         const { data } = await api.get('/api/me')
-        this.user = normalizeUser(data)
-      } catch {
-        this.user = null
+        const next = normalizeUser(data)
+        if (next) {
+          this.user = next
+          persistUser(next)
+        }
+      } catch (error) {
+        if (error?.response?.status === 401) {
+          this.user = null
+          persistUser(null)
+        }
       } finally {
         this.ready = true
       }
@@ -77,6 +109,7 @@ export const useAuthStore = defineStore('auth', {
         }
       } catch (error) {
         this.user = null
+        persistUser(null)
         const message = apiErrorMessage(
           error,
           'Those sign-in details were not accepted.'
@@ -95,6 +128,7 @@ export const useAuthStore = defineStore('auth', {
         // Local sign-out still proceeds if the API is unreachable.
       } finally {
         this.user = null
+        persistUser(null)
       }
     }
   }

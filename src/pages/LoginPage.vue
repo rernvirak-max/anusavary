@@ -29,6 +29,13 @@
     </div>
 
     <div class="an-login__hero">
+      <img
+        class="an-login__logo"
+        src="/icons/apple-icon-180x180.png"
+        width="72"
+        height="72"
+        alt=""
+      />
       <p class="an-login__eyebrow">Private family archive</p>
       <h1 class="an-display">Anusavary</h1>
       <p class="an-muted">
@@ -159,6 +166,20 @@ async function onSubmit() {
   position: relative;
   width: min(100%, 420px);
   margin: 0 auto;
+}
+
+.an-login__hero {
+  text-align: center;
+}
+
+.an-login__logo {
+  display: block;
+  width: 72px;
+  height: 72px;
+  margin: 0 auto 14px;
+  border-radius: 16px;
+  object-fit: cover;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
 }
 
 .an-login__hero h1 {

@@ -74,6 +74,9 @@ export function normalizeUploadResult(row, fileName) {
 }
 
 function peopleList(value) {
+  if (Array.isArray(value)) {
+    return value.map(name => String(name || '').trim()).filter(Boolean)
+  }
   return String(value || '')
     .split(',')
     .map(name => name.trim())
@@ -97,14 +100,29 @@ async function resolveAlbumId(value) {
 
 export async function createUploadBatch(fields) {
   await ensureCsrf()
-  const takenStart = fields?.takenStart || null
+  const date =
+    fields?.dateDraft && typeof fields.dateDraft === 'object'
+      ? fields.dateDraft
+      : null
+  const albumId = fields?.albumId
+    ? Number(fields.albumId) || fields.albumId
+    : await resolveAlbumId(fields?.album)
+  const dateFields = date?.date_precision
+    ? {
+        date_precision: date.date_precision,
+        date_approximate: Boolean(date.date_approximate),
+        year: date.year,
+        month: date.month,
+        day: date.day,
+        date: date.date,
+        decade: date.decade
+      }
+    : {}
   const { data } = await api.post('/api/upload-batches', {
-    album_id: await resolveAlbumId(fields?.album),
+    album_id: albumId || null,
     people: peopleList(fields?.people),
     place: fields?.place || null,
-    date_precision: takenStart ? 'day' : null,
-    taken_start: takenStart,
-    taken_end: takenStart
+    ...dateFields
   })
   const batch = unwrapRecord(data)
   return batch?.id ? String(batch.id) : ''
