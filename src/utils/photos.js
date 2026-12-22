@@ -155,9 +155,9 @@ export function dateOptimistic(draft) {
 
 export function photoDateLabel(photo) {
   if (photo?.date_label) return photo.date_label
-  if (photo?.date_precision === 'unknown') return 'Unknown date'
+  if (photo?.date_precision === 'unknown') return 'Undated'
   const raw = photoDate(photo)
-  if (!raw) return 'Unknown date'
+  if (!raw) return 'Undated'
   const date = new Date(raw)
   if (Number.isNaN(date.getTime())) return String(raw)
   const label = date.toLocaleDateString(undefined, {
@@ -177,7 +177,13 @@ export function dateSourceLabel(photo) {
 function groupKey(photo, density) {
   const precision = photo?.date_precision
   if (precision === 'unknown' || (!photoDate(photo) && !photo?.date_label)) {
-    return 'Unknown date'
+    return 'Undated'
+  }
+  const raw = photoDate(photo)
+  const date = new Date(raw)
+  if (density === 'years' && !Number.isNaN(date.getTime())) {
+    const year = date.getFullYear()
+    return String(precision === 'circa' ? year + 1 : year)
   }
   if (
     photo?.date_approximate ||
@@ -188,10 +194,7 @@ function groupKey(photo, density) {
   ) {
     return photoDateLabel(photo)
   }
-  const raw = photoDate(photo)
-  const date = new Date(raw)
   if (Number.isNaN(date.getTime())) return photoDateLabel(photo)
-  if (density === 'years') return String(date.getFullYear())
   if (density === 'months') {
     return date.toLocaleDateString(undefined, {
       month: 'long',
@@ -222,8 +225,8 @@ export function groupPhotos(photos, density) {
     if (place) group.places.add(place)
   }
   groups.sort((a, b) => {
-    if (a.key === 'Unknown date') return 1
-    if (b.key === 'Unknown date') return -1
+    if (a.key === 'Undated') return 1
+    if (b.key === 'Undated') return -1
     return 0
   })
   return groups.map(group => ({

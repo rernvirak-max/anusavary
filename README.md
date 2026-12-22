@@ -80,6 +80,8 @@ The production build is a static SPA. No Node server is required at runtime.
 - Family settings load `GET /api/family`. Role changes use `PATCH /api/users/{id}/role`. Invites return a token; revoke uses `POST /api/invitations/{id}/revoke`.
 - Trash uses `GET /api/trash`, `POST /api/trash/{uuid}/restore`, and `DELETE /api/trash/{uuid}`. Delete from the viewer or multi-select uses `DELETE /api/photos/{uuid}`. Admin hide and delete use `/api/admin/photos/{uuid}`.
 - First sign-in shows a privacy notice that must be accepted with `POST /api/me/accept-privacy`. Invite links open `/invite/{token}` so the person can set a name, email, and password.
+- Timeline uses `GET /api/timeline/summary` for year sections and an Undated group. Search uses `q`, `from_year`, `to_year`, `album`, and `scope`.
+- Download original uses `GET /api/photos/{uuid}/original?download=1`. Multi-select download uses `POST /api/downloads` and polls `GET /api/downloads/{id}`.
 - **Viewer** does not see Upload, Edit, Share, Delete, or Download original. Admin-only Family settings stay hidden from Members and Viewers.
 
 Under 820 px the app uses a bottom tab bar: Photos, Albums, Shared and Search. From 820 px to 1023 px it uses a collapsible rail. From 1024 px it uses a full left sidebar and a wide top bar with search.

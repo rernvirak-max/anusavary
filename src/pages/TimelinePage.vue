@@ -15,6 +15,13 @@
       >
         Shared with me
       </button>
+      <button
+        type="button"
+        :class="{ 'is-on': scope === 'all' }"
+        @click="setScope('all')"
+      >
+        All
+      </button>
     </div>
     <PhotoLibrary
       :photos="visibleItems"
@@ -23,13 +30,14 @@
       :empty-title="emptyTitle"
       :empty-body="emptyBody"
       :show-memories="scope === 'mine'"
+      :summary="summary"
       @refresh="() => reload()"
       @load-more="loadMore"
       @retry="retry"
     >
       <template #empty-actions>
         <q-btn
-          v-if="auth.canUpload && scope === 'mine'"
+          v-if="auth.canUpload"
           color="primary"
           unelevated
           no-caps
@@ -46,7 +54,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import PhotoLibrary from '@/components/PhotoLibrary.vue'
 import { apiErrorMessage } from '@/services/api'
-import { listPhotos, retryPhoto } from '@/services/photos'
+import { listPhotos, retryPhoto, timelineSummary } from '@/services/photos'
 import { useAuthStore } from '@/stores/auth'
 import { useGalleryStore } from '@/stores/gallery'
 import { useUploadStore } from '@/stores/uploads'
@@ -64,7 +72,12 @@ const error = ref('')
 const page = ref(1)
 const hasMore = ref(false)
 const loadingMore = ref(false)
-const scope = ref(route.query.scope === 'shared' ? 'shared' : 'mine')
+const scope = ref(
+  ['mine', 'shared', 'all'].includes(route.query.scope)
+    ? route.query.scope
+    : 'mine'
+)
+const summary = ref(null)
 let pollTimer = 0
 
 const visibleItems = computed(() => {
@@ -82,14 +95,14 @@ const emptyTitle = computed(() =>
 const emptyBody = computed(() =>
   scope.value === 'shared'
     ? 'When a family member shares a photo with you, it will appear here.'
-    : 'Photos you own will appear here in a dense grid grouped by date.'
+    : 'Photos in this library will appear here, grouped by year.'
 )
 
 function setScope(next) {
   scope.value = next
   router.replace({
     name: 'timeline',
-    query: { ...route.query, scope: next === 'shared' ? 'shared' : undefined }
+    query: { ...route.query, scope: next === 'mine' ? undefined : next }
   })
 }
 
@@ -98,10 +111,14 @@ async function reload(quiet = false) {
   error.value = ''
   page.value = 1
   try {
-    const result = await listPhotos({ scope: scope.value, page: 1 })
+    const [result, nextSummary] = await Promise.all([
+      listPhotos({ scope: scope.value, page: 1 }),
+      timelineSummary(scope.value).catch(() => null)
+    ])
     items.value = result.photos
     hasMore.value = result.hasMore
     page.value = result.page
+    summary.value = nextSummary
   } catch (err) {
     if (!quiet) items.value = []
     error.value = apiErrorMessage(err, 'The timeline could not be loaded.')
@@ -159,6 +176,7 @@ function pollProcessing() {
 watch(scope, () => reload())
 
 onMounted(() => {
+  gallery.density = 'years'
   reload()
   pollTimer = window.setInterval(pollProcessing, 8000)
 })
@@ -171,7 +189,7 @@ onUnmounted(() => {
 <style scoped>
 .an-scope {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr 1fr 1fr;
   gap: 4px;
   margin: 8px 16px 0;
   padding: 4px;
@@ -196,7 +214,7 @@ onUnmounted(() => {
 
 @media (min-width: 1024px) {
   .an-scope {
-    display: none;
+    max-width: 420px;
   }
 }
 </style>

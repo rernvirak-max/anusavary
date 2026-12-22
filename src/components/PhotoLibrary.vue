@@ -180,7 +180,7 @@
         <button
           v-if="auth.canDownload"
           type="button"
-          @click="notifySoon('Download')"
+          @click="downloadSelection"
         >
           Download
         </button>
@@ -222,9 +222,14 @@ import AppEmptyState from '@/components/AppEmptyState.vue'
 import PhotoCell from '@/components/PhotoCell.vue'
 import PhotoGridSkeleton from '@/components/PhotoGridSkeleton.vue'
 import PhotoViewer from '@/components/PhotoViewer.vue'
-import { apiErrorMessage, ensureCsrf } from '@/services/api'
+import { apiBaseUrl, apiErrorMessage, ensureCsrf } from '@/services/api'
 import { bulkUpdatePhotos } from '@/services/photos'
 import { restorePhoto, trashPhoto } from '@/services/trash'
+import {
+  getZipDownload,
+  startZipDownload,
+  zipTooLargeMessage
+} from '@/services/downloads'
 import { dateOptimistic, datePayload } from '@/utils/photos'
 import { useAuthStore } from '@/stores/auth'
 import { useGalleryStore } from '@/stores/gallery'
@@ -249,7 +254,8 @@ const props = defineProps({
     default:
       'Photos you can see will appear here in a dense grid, grouped by date.'
   },
-  showMemories: { type: Boolean, default: false }
+  showMemories: { type: Boolean, default: false },
+  summary: { type: Object, default: null }
 })
 
 const emit = defineEmits(['refresh', 'load-more', 'retry'])
@@ -299,7 +305,29 @@ const densityOptions = [
 const columns = computed(() =>
   columnsForDensity(gallery.density, $q.screen.width)
 )
-const groups = computed(() => groupPhotos(props.photos, gallery.density))
+const groups = computed(() => {
+  const rows = groupPhotos(props.photos, gallery.density)
+  if (!props.summary) return rows
+  return rows.map(group => {
+    const year = props.summary.years?.find(
+      item => String(item.year) === String(group.key)
+    )
+    const count =
+      group.key === 'Undated'
+        ? props.summary.undated
+        : year?.count || group.count
+    return {
+      ...group,
+      count,
+      subtitle: [
+        group.places?.size ? [...group.places].slice(0, 2).join(', ') : '',
+        count === 1 ? '1 photo' : `${count} photos`
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    }
+  })
+})
 const memories = computed(() => memoryCards(props.photos))
 const isDesktop = computed(() => $q.screen.width >= 1024)
 const gridWidth = ref(960)
@@ -464,6 +492,58 @@ async function deleteSelection() {
       color: 'dark'
     })
     emit('refresh')
+  }
+}
+
+async function downloadSelection() {
+  const ids = selectedPhotos.value.map(photo => photoId(photo))
+  if (!ids.length) return
+  const notice = $q.notify({
+    message: 'Preparing download…',
+    color: 'dark',
+    timeout: 0
+  })
+  try {
+    await ensureCsrf()
+    const started = await startZipDownload(ids)
+    const id = started?.id
+    if (!id) throw new Error('Download could not be started.')
+    let current = started
+    while (current?.status !== 'ready') {
+      if (current?.status === 'failed') {
+        throw new Error(
+          current.message || 'The download could not be prepared.'
+        )
+      }
+      await new Promise(resolve => window.setTimeout(resolve, 2000))
+      current = await getZipDownload(id)
+      const skipped = Number(current?.skipped || current?.skipped_count || 0)
+      notice({
+        message: skipped
+          ? `Preparing download… ${skipped} skipped`
+          : 'Preparing download…'
+      })
+    }
+    const skipped = Number(current?.skipped || current?.skipped_count || 0)
+    notice({
+      message: skipped
+        ? `Download ready. ${skipped} photo${skipped === 1 ? '' : 's'} skipped.`
+        : 'Download ready.',
+      timeout: 2500
+    })
+    if (current.download_url) {
+      const href = String(current.download_url).startsWith('http')
+        ? current.download_url
+        : `${apiBaseUrl}${current.download_url}`
+      window.open(href, '_blank')
+    }
+  } catch (error) {
+    notice({
+      message:
+        zipTooLargeMessage(error) ||
+        apiErrorMessage(error, 'The download could not be prepared.'),
+      timeout: 4000
+    })
   }
 }
 

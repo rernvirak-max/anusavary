@@ -266,7 +266,8 @@ function railActive(item) {
     return (
       route.path === '/timeline' &&
       route.query.view !== 'favorites' &&
-      route.query.scope !== 'shared'
+      route.query.scope !== 'shared' &&
+      route.query.scope !== 'all'
     )
   }
   if (item.label === 'Shared with me') {
