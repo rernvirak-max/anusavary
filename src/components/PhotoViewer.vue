@@ -119,7 +119,9 @@ const peopleLabel = computed(() => {
   return people.map(person => person.name).join(', ')
 })
 const originalHref = computed(
-  () => `${apiBaseUrl}/api/photos/${photoId(photo.value)}/original`
+  () =>
+    photo.value?.original_url ||
+    `${apiBaseUrl}/api/photos/${photoId(photo.value)}/original`
 )
 const bleedStyle = computed(() =>
   webSrc.value

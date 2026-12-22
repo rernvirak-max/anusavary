@@ -26,6 +26,9 @@
       <p v-if="rejectNote" class="an-upload__reject" role="alert">{{
         rejectNote
       }}</p>
+      <p v-if="uploads.batchError" class="an-upload__reject" role="alert">{{
+        uploads.batchError
+      }}</p>
 
       <div v-if="uploads.authPaused" class="an-upload__auth">
         <p
@@ -103,13 +106,16 @@
         <p>Created {{ uploads.summary.created.length }}</p>
         <p>
           Duplicate {{ uploads.summary.duplicate.length }}
-          <router-link
-            v-for="item in uploads.summary.duplicate"
-            :key="item.id"
-            :to="item.photoId ? `/photos/${item.photoId}` : '/timeline'"
-          >
-            {{ item.name }}
-          </router-link>
+          <span v-for="item in uploads.summary.duplicate" :key="item.id">
+            <router-link
+              v-if="item.photoId && !item.restore"
+              :to="`/photos/${item.photoId}`"
+            >
+              {{ item.name }}
+            </router-link>
+            <span v-else>{{ item.name }}</span>
+            <small v-if="item.restore"> — In your trash</small>
+          </span>
         </p>
         <p>Rejected {{ uploads.summary.rejected.length }}</p>
         <ul>

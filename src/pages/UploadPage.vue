@@ -26,9 +26,9 @@ import { useUploadStore } from '@/stores/uploads'
 const drop = useDropStore()
 const uploads = useUploadStore()
 
-onMounted(() => {
+onMounted(async () => {
   const pending = drop.take()
-  if (pending.length) uploads.addFiles(pending)
+  if (pending.length) await uploads.addFiles(pending)
   else uploads.openSheet()
 })
 </script>

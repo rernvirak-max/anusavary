@@ -153,7 +153,7 @@
       ref="fileInput"
       class="an-file-input"
       type="file"
-      accept="image/jpeg,image/png,image/heic,image/heif,image/tiff,image/webp,.jpg,.jpeg,.png,.heic,.heif,.tif,.tiff,.webp"
+      :accept="fileAccept"
       multiple
       @change="onPicked"
     />
@@ -173,6 +173,7 @@ import UploadSheet from '@/components/UploadSheet.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useDropStore } from '@/stores/drop'
 import { useGalleryStore } from '@/stores/gallery'
+import { acceptFromLimits } from '@/services/uploads'
 import { useUploadStore } from '@/stores/uploads'
 
 const $q = useQuasar()
@@ -183,6 +184,7 @@ const gallery = useGalleryStore()
 const drop = useDropStore()
 const uploads = useUploadStore()
 const fileInput = ref(null)
+const fileAccept = computed(() => acceptFromLimits(uploads.limits))
 
 const collapsed = ref(false)
 const profileOpen = ref(false)
@@ -288,8 +290,8 @@ function pickPhotos() {
   fileInput.value?.click()
 }
 
-function onPicked(event) {
-  uploads.addFiles(event.target.files || [])
+async function onPicked(event) {
+  await uploads.addFiles(event.target.files || [])
   event.target.value = ''
 }
 
@@ -302,6 +304,7 @@ function onDrop(event) {
 }
 
 onMounted(() => {
+  if (auth.canUpload) uploads.loadLimits().catch(() => {})
   const pending = drop.take()
   if (pending.length) uploads.addFiles(pending)
   window.addEventListener('scroll', onScroll, { passive: true })
