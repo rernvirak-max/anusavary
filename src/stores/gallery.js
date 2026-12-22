@@ -1,0 +1,117 @@
+import { defineStore } from 'pinia'
+
+const FAVORITES_KEY = 'anusavary-favorites'
+const RECENTS_KEY = 'anusavary-recent-searches'
+
+function readJson(key, fallback) {
+  try {
+    const raw = window.localStorage.getItem(key)
+    return raw ? JSON.parse(raw) : fallback
+  } catch {
+    return fallback
+  }
+}
+
+export const useGalleryStore = defineStore('gallery', {
+  state: () => ({
+    photos: [],
+    density: 'days',
+    selecting: false,
+    selectedIds: [],
+    viewerOpen: false,
+    viewerIndex: 0,
+    favorites: readJson(FAVORITES_KEY, []),
+    recentSearches: readJson(RECENTS_KEY, [])
+  }),
+
+  getters: {
+    selectedCount: state => state.selectedIds.length,
+    viewerPhoto: state => state.photos[state.viewerIndex] || null
+  },
+
+  actions: {
+    setPhotos(photos) {
+      this.photos = photos
+    },
+
+    photoKey(photo) {
+      return String(photo?.uuid || photo?.id || '')
+    },
+
+    openViewer(photo) {
+      const key = this.photoKey(photo)
+      const index = this.photos.findIndex(item => this.photoKey(item) === key)
+      this.viewerIndex = index >= 0 ? index : 0
+      this.viewerOpen = true
+    },
+
+    closeViewer() {
+      this.viewerOpen = false
+    },
+
+    stepViewer(delta) {
+      if (!this.photos.length) return
+      const next = this.viewerIndex + delta
+      if (next < 0 || next >= this.photos.length) return
+      this.viewerIndex = next
+    },
+
+    startSelect(photo) {
+      this.selecting = true
+      const key = this.photoKey(photo)
+      if (key && !this.selectedIds.includes(key)) this.selectedIds.push(key)
+    },
+
+    toggleSelect(photo) {
+      const key = this.photoKey(photo)
+      if (!key) return
+      if (this.selectedIds.includes(key)) {
+        this.selectedIds = this.selectedIds.filter(id => id !== key)
+      } else {
+        this.selectedIds.push(key)
+      }
+      if (this.selectedIds.length === 0) this.selecting = false
+    },
+
+    selectId(key) {
+      if (key && !this.selectedIds.includes(key)) this.selectedIds.push(key)
+    },
+
+    clearSelect() {
+      this.selecting = false
+      this.selectedIds = []
+    },
+
+    isSelected(photo) {
+      return this.selectedIds.includes(this.photoKey(photo))
+    },
+
+    isFavorite(photo) {
+      return this.favorites.includes(this.photoKey(photo))
+    },
+
+    toggleFavorite(photo) {
+      const key = this.photoKey(photo)
+      if (!key) return
+      if (this.favorites.includes(key)) {
+        this.favorites = this.favorites.filter(id => id !== key)
+      } else {
+        this.favorites = [...this.favorites, key]
+      }
+      window.localStorage.setItem(FAVORITES_KEY, JSON.stringify(this.favorites))
+    },
+
+    rememberSearch(term) {
+      const value = term.trim()
+      if (!value) return
+      this.recentSearches = [
+        value,
+        ...this.recentSearches.filter(item => item !== value)
+      ].slice(0, 8)
+      window.localStorage.setItem(
+        RECENTS_KEY,
+        JSON.stringify(this.recentSearches)
+      )
+    }
+  }
+})
