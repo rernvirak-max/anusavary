@@ -85,7 +85,8 @@
 import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import PhotoLibrary from '@/components/PhotoLibrary.vue'
-import { api, apiErrorMessage, unwrapList } from '@/services/api'
+import { apiErrorMessage } from '@/services/api'
+import { listPhotos } from '@/services/photos'
 import { useGalleryStore } from '@/stores/gallery'
 
 const gallery = useGalleryStore()
@@ -110,10 +111,8 @@ async function runSearch(term) {
   error.value = ''
   searched.value = true
   try {
-    const { data } = await api.get('/api/photos', {
-      params: { q: term || undefined, scope: 'all' }
-    })
-    items.value = unwrapList(data)
+    const result = await listPhotos({ scope: 'all', q: term || undefined })
+    items.value = result.photos
   } catch (err) {
     items.value = []
     error.value = apiErrorMessage(err, 'Search could not be completed.')

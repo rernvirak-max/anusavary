@@ -2,11 +2,23 @@ export function photoId(photo) {
   return String(photo?.uuid || photo?.id || '')
 }
 
+export function photoProcessing(photo) {
+  return String(
+    photo?.processing_status || photo?.processingStatus || 'ready'
+  ).toLowerCase()
+}
+
+export function photoNeedsPlaceholder(photo) {
+  return ['pending', 'processing', 'failed'].includes(photoProcessing(photo))
+}
+
 export function photoThumb(photo) {
+  if (photoNeedsPlaceholder(photo)) return ''
   return photo?.thumb_url || photo?.thumbUrl || photo?.web_url || ''
 }
 
 export function photoWeb(photo) {
+  if (photoNeedsPlaceholder(photo)) return ''
   return photo?.web_url || photo?.webUrl || photoThumb(photo)
 }
 
