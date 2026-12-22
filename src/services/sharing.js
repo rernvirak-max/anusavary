@@ -35,22 +35,11 @@ export function normalizePerson(raw) {
   }
 }
 
-export async function listShareablePeople() {
-  const paths = ['/api/users', '/api/family/members', '/api/directory']
-  let lastError = null
-  for (const path of paths) {
-    try {
-      const { data } = await api.get(path)
-      return unwrapList(data).map(normalizePerson).filter(Boolean)
-    } catch (error) {
-      lastError = error
-      if (error?.response?.status && error.response.status !== 403) {
-        throw error
-      }
-    }
-  }
-  if (lastError) throw lastError
-  return []
+export async function listShareablePeople(q = '') {
+  const { data } = await api.get('/api/users/search', {
+    params: { q: q || undefined }
+  })
+  return unwrapList(data).map(normalizePerson).filter(Boolean)
 }
 
 export async function updatePhotoSharing(photo, { visibility, userIds }) {
@@ -68,10 +57,14 @@ export async function updatePhotoSharing(photo, { visibility, userIds }) {
   )
 }
 
-export async function updateAlbumSharing(albumId, { visibility, userIds }) {
+export async function updateAlbumSharing(
+  albumId,
+  { visibility, userIds, familyPermission }
+) {
   const { data } = await api.put(`/api/albums/${albumId}/sharing`, {
     visibility,
-    user_ids: visibility === 'shared' ? userIds : []
+    user_ids: visibility === 'shared' ? userIds : [],
+    family_permission: familyPermission || 'view'
   })
   return unwrapRecord(data)
 }

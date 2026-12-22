@@ -34,7 +34,9 @@ export function normalizePhoto(raw) {
       ? raw.shared_user_ids
       : Array.isArray(raw.user_ids)
         ? raw.user_ids
-        : []
+        : [],
+    hidden: Boolean(raw.hidden),
+    removed_by_admin: Boolean(raw.removed_by_admin)
   }
 }
 
