@@ -30,7 +30,7 @@
   --an-font-body: var(--an-font-display);
   --an-safe-top: env(safe-area-inset-top);
   --an-safe-bottom: env(safe-area-inset-bottom);
-  --an-tabbar: calc(56px + var(--an-safe-bottom));
+  --an-tabbar: calc(49px + var(--an-safe-bottom));
   --an-topbar: calc(96px + var(--an-safe-top));
   --an-glass: color-mix(in srgb, var(--an-paper) 72%, transparent);
 }

@@ -22,27 +22,27 @@
             <button
               v-if="auth.canUpload"
               type="button"
-              class="an-text-btn an-text-btn--icon"
+              class="an-icon-btn"
               aria-label="Upload photos"
               @click="pickPhotos"
             >
-              <q-icon name="add" size="26px" />
+              <q-icon name="add" size="22px" />
+            </button>
+            <button
+              type="button"
+              class="an-icon-btn"
+              aria-label="Open settings"
+              @click="profileOpen = true"
+            >
+              •••
             </button>
             <button
               v-if="canSelect"
               type="button"
-              class="an-text-btn"
+              class="an-select-pill"
               @click="toggleSelect"
             >
               {{ gallery.selecting ? 'Cancel' : 'Select' }}
-            </button>
-            <button
-              type="button"
-              class="an-text-btn"
-              aria-label="Open settings"
-              @click="profileOpen = true"
-            >
-              Settings
             </button>
           </div>
         </div>
@@ -53,7 +53,7 @@
             <button
               v-if="isTablet"
               type="button"
-              class="an-text-btn an-text-btn--icon"
+              class="an-icon-btn"
               aria-label="Toggle sidebar"
               @click="tabletRailOpen = !tabletRailOpen"
             >
@@ -62,11 +62,11 @@
             <button
               v-if="auth.canUpload"
               type="button"
-              class="an-text-btn an-text-btn--icon"
+              class="an-icon-btn"
               aria-label="Upload photos"
               @click="pickPhotos"
             >
-              <q-icon name="add" size="28px" />
+              <q-icon name="add" size="22px" />
             </button>
           </div>
           <strong v-if="collapsed" class="an-topbar__compact-title">{{
@@ -75,7 +75,7 @@
           <div class="an-topbar__actions">
             <button
               type="button"
-              class="an-text-btn"
+              class="an-icon-btn"
               aria-label="Open settings"
               @click="profileOpen = true"
             >
@@ -84,7 +84,7 @@
             <button
               v-if="canSelect"
               type="button"
-              class="an-text-btn"
+              class="an-select-pill"
               @click="toggleSelect"
             >
               {{ gallery.selecting ? 'Cancel' : 'Select' }}
@@ -229,7 +229,7 @@ const title = computed(() => {
   if (route.name === 'trash') return 'Trash'
   if (route.name === 'family') return 'Family'
   if (route.query.view === 'favorites') return 'Favorites'
-  return 'Photos'
+  return 'Library'
 })
 
 const tabItems = computed(() => [
@@ -425,10 +425,30 @@ onUnmounted(() => {
   font-size: 17px;
 }
 
-.an-text-btn--icon {
+.an-icon-btn {
   display: grid;
   place-items: center;
-  min-width: 44px;
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--an-fill) 88%, transparent);
+  color: var(--an-blue);
+  backdrop-filter: blur(16px);
+}
+
+.an-select-pill {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--an-fill) 88%, transparent);
+  color: var(--an-ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  backdrop-filter: blur(16px);
 }
 
 .an-rail {
@@ -511,7 +531,7 @@ onUnmounted(() => {
 .an-tabbar__nav {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  min-height: 50px;
+  min-height: 49px;
 }
 
 .an-tabbar__item {
@@ -520,7 +540,7 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   gap: 1px;
-  min-height: 50px;
+  min-height: 49px;
   color: var(--an-muted);
   font-size: 10px;
   text-decoration: none;

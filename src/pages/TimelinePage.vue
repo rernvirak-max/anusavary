@@ -29,7 +29,8 @@
       :error="error"
       :empty-title="emptyTitle"
       :empty-body="emptyBody"
-      :show-memories="scope === 'mine'"
+      :show-memories="false"
+      :show-density="true"
       :summary="summary"
       @refresh="() => reload()"
       @load-more="loadMore"
@@ -175,6 +176,14 @@ function pollProcessing() {
 
 watch(scope, () => reload())
 
+watch(
+  () => route.query.scope,
+  value => {
+    const next = ['mine', 'shared', 'all'].includes(value) ? value : 'mine'
+    if (scope.value !== next) scope.value = next
+  }
+)
+
 onMounted(() => {
   reload()
   pollTimer = window.setInterval(pollProcessing, 8000)
@@ -190,14 +199,14 @@ onUnmounted(() => {
   display: grid;
   grid-template-columns: 1fr 1fr 1fr;
   gap: 2px;
-  margin: 4px 16px 8px;
+  margin: 0 16px 8px;
   padding: 2px;
-  border-radius: 9px;
+  border-radius: 8px;
   background: var(--an-fill);
 }
 
 .an-scope button {
-  min-height: 32px;
+  min-height: 28px;
   border: 0;
   border-radius: 7px;
   background: transparent;
@@ -212,9 +221,9 @@ onUnmounted(() => {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 820px) {
   .an-scope {
-    max-width: 420px;
+    display: none;
   }
 }
 </style>

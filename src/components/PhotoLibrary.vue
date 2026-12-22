@@ -9,7 +9,7 @@
       {{ refreshing ? 'Refreshing…' : 'Pull to refresh' }}
     </div>
 
-    <section v-if="showMemories && !loading" class="an-memories">
+    <section v-if="false && showMemories && !loading" class="an-memories">
       <div class="an-memories__head">
         <h2 class="an-display">Memories</h2>
         <p class="an-muted">On this day and recent months</p>
@@ -69,23 +69,53 @@
     </AppEmptyState>
 
     <div v-else class="an-library__body">
-      <section
-        v-for="group in groups"
-        :key="group.key"
-        class="an-library__group"
+      <div
+        v-if="gallery.density === 'years' || gallery.density === 'months'"
+        class="an-cover-grid"
+        :style="{
+          gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`
+        }"
       >
-        <h2 class="an-library__header">{{ group.label }}</h2>
-        <div
-          class="an-dense-grid"
-          :style="{
-            gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`
-          }"
+        <button
+          v-for="group in groups"
+          :key="group.key"
+          type="button"
+          class="an-cover"
+          @click="group.cover && onOpen(group.cover)"
         >
+          <img
+            v-if="group.cover && photoThumb(group.cover)"
+            :src="photoThumb(group.cover)"
+            :alt="group.label"
+          />
+          <span v-else class="an-cover__empty">{{ group.label }}</span>
+          <strong>{{ group.label }}</strong>
+        </button>
+      </div>
+      <div
+        v-else
+        class="an-dense-grid"
+        :style="{
+          gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`
+        }"
+      >
+        <template v-for="group in groups" :key="group.key">
+          <h2
+            v-if="showDateHeaders"
+            class="an-library__header"
+            :style="{ gridColumn: '1 / -1' }"
+          >
+            {{ group.label }}
+          </h2>
           <PhotoCell
             v-for="photo in visiblePhotos(group.photos)"
             :key="photoId(photo)"
             :src="photoThumb(photo)"
             :label="photo.caption || photo.original_name || 'Photo'"
+            :around="
+              Boolean(photo.date_approximate) ||
+              photo.date_precision === 'circa'
+            "
             :selecting="gallery.selecting"
             :selected="gallery.isSelected(photo)"
             :placeholder="placeholderFor(photo)"
@@ -96,8 +126,9 @@
             @dragenter="onDragEnter(photo)"
             @retry="emit('retry', photo)"
           />
-        </div>
-      </section>
+        </template>
+      </div>
+      <p class="an-library__count">{{ librarySummaryLine(photos) }}</p>
 
       <aside
         class="an-scrubber"
@@ -112,7 +143,7 @@
     </div>
 
     <div
-      v-if="!gallery.selecting && photos.length"
+      v-if="showDensity && !gallery.selecting && photos.length"
       class="an-density"
       role="tablist"
       aria-label="Grid density"
@@ -211,6 +242,8 @@ import { useGalleryStore } from '@/stores/gallery'
 import {
   columnsForDensity,
   groupPhotos,
+  isApproximateDate,
+  librarySummaryLine,
   memoryCards,
   photoId,
   photoNeedsPlaceholder,
@@ -229,6 +262,8 @@ const props = defineProps({
       'Photos you can see will appear here in a dense grid, grouped by date.'
   },
   showMemories: { type: Boolean, default: false },
+  showDensity: { type: Boolean, default: false },
+  showDateHeaders: { type: Boolean, default: true },
   summary: { type: Object, default: null }
 })
 
@@ -740,15 +775,64 @@ onUnmounted(() => {
   z-index: 2;
   margin: 0;
   padding: 10px 12px 6px;
-  background: color-mix(in srgb, var(--an-paper) 88%, transparent);
+  background: color-mix(in srgb, var(--an-paper) 72%, transparent);
+  backdrop-filter: blur(16px) saturate(1.4);
   font-size: 15px;
   font-weight: 700;
 }
 
-.an-dense-grid {
+.an-dense-grid,
+.an-cover-grid {
   display: grid;
   gap: 1px;
   padding: 0;
+}
+
+.an-cover-grid {
+  gap: 12px;
+  padding: 8px 12px 0;
+}
+
+.an-cover {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 12px;
+  background: var(--an-fill);
+  color: white;
+  text-align: left;
+  transition: transform 0.12s ease;
+}
+
+.an-cover:active {
+  transform: scale(0.98);
+}
+
+.an-cover img,
+.an-cover__empty {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.an-cover strong {
+  position: absolute;
+  left: 14px;
+  bottom: 12px;
+  font-size: 28px;
+  font-weight: 700;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.45);
+}
+
+.an-library__count {
+  margin: 18px 16px 8px;
+  color: var(--an-muted);
+  font-size: 13px;
+  text-align: center;
 }
 
 .an-scrubber {

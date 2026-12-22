@@ -51,8 +51,40 @@
       </button>
     </div>
 
+    <section v-if="!searched" class="an-search__suggest">
+      <h2>Recent searches</h2>
+      <div v-if="gallery.recentSearches.length" class="an-group">
+        <button
+          v-for="term in gallery.recentSearches"
+          :key="term"
+          type="button"
+          class="an-group__row"
+          @click="query = term"
+        >
+          {{ term }}
+        </button>
+      </div>
+      <p v-else class="an-muted">Recent searches will appear here.</p>
+      <h2>Years</h2>
+      <div v-if="yearSuggestions.length" class="an-group">
+        <button
+          v-for="year in yearSuggestions"
+          :key="year"
+          type="button"
+          class="an-group__row"
+          @click="chooseSuggestionYear(year)"
+        >
+          <span>{{ year }}</span>
+        </button>
+      </div>
+      <p v-else class="an-muted"
+        >Years from photos you can see will appear here.</p
+      >
+    </section>
+
     <PhotoLibrary
       v-if="searched"
+      :show-date-headers="items.length > 6"
       :photos="items"
       :loading="loading"
       :error="error"
@@ -148,7 +180,7 @@ import { useRoute } from 'vue-router'
 import PhotoLibrary from '@/components/PhotoLibrary.vue'
 import { apiErrorMessage } from '@/services/api'
 import { listAlbums } from '@/services/albums'
-import { listPhotos } from '@/services/photos'
+import { listPhotos, timelineSummary } from '@/services/photos'
 import { useGalleryStore } from '@/stores/gallery'
 
 const gallery = useGalleryStore()
@@ -168,6 +200,7 @@ const hasMore = ref(false)
 const loadingMore = ref(false)
 const yearSheet = ref('')
 const albumSheet = ref(false)
+const yearSuggestions = ref([])
 const years = Array.from({ length: 90 }, (_, index) => 2026 - index)
 let debounceTimer = 0
 
@@ -190,6 +223,14 @@ onMounted(async () => {
     albums.value = await listAlbums()
   } catch {
     albums.value = []
+  }
+  try {
+    const summary = await timelineSummary('all')
+    yearSuggestions.value = [...summary.years]
+      .map(row => row.year)
+      .sort((a, b) => b - a)
+  } catch {
+    yearSuggestions.value = []
   }
   if (query.value) runSearch()
 })
@@ -224,6 +265,11 @@ function clearYear() {
 function chooseAlbum(id) {
   album.value = id
   albumSheet.value = false
+}
+
+function chooseSuggestionYear(year) {
+  fromYear.value = String(year)
+  toYear.value = String(year)
 }
 
 async function runSearch() {
@@ -352,6 +398,19 @@ function clearFilters() {
 
 .an-search__scope button.is-on {
   background: var(--an-paper);
+}
+
+.an-search__suggest {
+  padding: 8px 0 16px;
+}
+
+.an-search__suggest h2 {
+  margin: 16px 16px 8px;
+  font-size: 20px;
+}
+
+.an-search__suggest p {
+  margin: 0 16px;
 }
 
 .an-picker {

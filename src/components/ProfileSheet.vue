@@ -20,6 +20,24 @@
         <span>Appearance</span>
         <ThemeToggle />
       </div>
+      <p class="an-muted an-sheet__filter-label">Library</p>
+      <button type="button" class="an-sheet__row" @click="go('/timeline')">
+        My photos
+      </button>
+      <button
+        type="button"
+        class="an-sheet__row"
+        @click="go('/timeline?scope=shared')"
+      >
+        Shared with me
+      </button>
+      <button
+        type="button"
+        class="an-sheet__row"
+        @click="go('/timeline?scope=all')"
+      >
+        All photos
+      </button>
       <button type="button" class="an-sheet__row" @click="go('/trash')">
         <q-icon name="delete" /> Trash
       </button>
