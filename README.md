@@ -73,8 +73,8 @@ The production build is a static SPA. No Node server is required at runtime.
 
 ## Roles in the UI
 
-- **Admin** sees Family in the drawer or More menu.
-- **Member** and **Admin** see Upload.
-- **Viewer** does not see Upload. Admin-only routes redirect to the Timeline.
+- **Admin** sees Family in the account menu.
+- **Member** and **Admin** see the floating Upload button.
+- **Viewer** does not see Upload. Admin-only routes redirect to Photos.
 
-Under 1024 px the app uses a bottom tab bar: Timeline, Albums, Search, Upload (if allowed) and More. From 1024 px it uses a side drawer.
+Under 1024 px the app uses a bottom tab bar: Photos, Albums, Shared and Search. From 1024 px it uses a left rail.

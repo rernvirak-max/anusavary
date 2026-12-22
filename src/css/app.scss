@@ -23,6 +23,10 @@
   --an-space-7: 48px;
   --an-font-display: 'Fraunces', 'Iowan Old Style', Palatino, Georgia, serif;
   --an-font-body: 'Source Sans 3', 'Segoe UI', system-ui, sans-serif;
+  --an-safe-top: env(safe-area-inset-top);
+  --an-safe-bottom: env(safe-area-inset-bottom);
+  --an-tabbar: calc(56px + var(--an-safe-bottom));
+  --an-topbar: calc(52px + var(--an-safe-top));
 }
 
 body.body--dark {
@@ -56,14 +60,23 @@ body {
 }
 
 .an-page {
-  padding: var(--an-space-5) var(--an-space-4) calc(var(--an-space-7) + 72px);
-  max-width: 1120px;
-  margin: 0 auto;
+  padding: 12px 16px calc(var(--an-tabbar) + 72px);
 }
 
 @media (min-width: 1024px) {
   .an-page {
-    padding: var(--an-space-6) var(--an-space-6) var(--an-space-7);
+    padding: 20px 24px 32px;
+  }
+}
+
+.an-gallery-page {
+  padding: 0 0 calc(var(--an-tabbar) + 16px);
+  min-height: 100%;
+}
+
+@media (min-width: 1024px) {
+  .an-gallery-page {
+    padding-bottom: 24px;
   }
 }
 
@@ -75,31 +88,23 @@ body {
   background: var(--an-surface);
   border: 1px solid var(--an-line);
   border-radius: var(--an-radius);
-  box-shadow: var(--an-shadow);
 }
 
 .an-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--an-space-3);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px;
 }
 
-@media (min-width: 600px) {
+@media (min-width: 820px) {
   .an-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-@media (min-width: 1024px) {
-  .an-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: var(--an-space-4);
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 }
 
 @media (min-width: 1440px) {
   .an-grid {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(8, minmax(0, 1fr));
   }
 }
 
@@ -107,7 +112,6 @@ body {
   position: relative;
   overflow: hidden;
   background: color-mix(in srgb, var(--an-line) 70%, var(--an-surface));
-  border-radius: 12px;
 }
 
 .an-skeleton::after {
@@ -133,8 +137,9 @@ body {
 .q-header,
 .q-footer,
 .q-drawer {
-  background: var(--an-surface);
+  background: color-mix(in srgb, var(--an-paper) 88%, transparent);
   color: var(--an-ink);
+  backdrop-filter: blur(16px);
 }
 
 .q-tab,

@@ -1,111 +1,83 @@
 <template>
-  <q-page class="an-page">
-    <AppPageHeader
-      eyebrow="Find"
-      title="Search"
-      description="Search captions, stories, file names, people, places and albums. Results only include photos you can see."
-    />
-
-    <q-form class="an-search" @submit.prevent="runSearch">
-      <q-input
-        v-model="query"
-        outlined
-        clearable
-        label="Words to find"
-        hint="A name, place, year or phrase from a caption"
-      >
-        <template #append>
-          <q-icon name="search" />
-        </template>
-      </q-input>
-      <div class="an-search__filters">
-        <q-input v-model="person" outlined label="Person" />
-        <q-input v-model="place" outlined label="Place" />
-        <q-input v-model="from" outlined label="From year" />
-        <q-input v-model="to" outlined label="To year" />
-      </div>
-      <div class="an-search__actions">
-        <q-btn
-          color="primary"
-          unelevated
-          no-caps
-          type="submit"
-          label="Search"
+  <q-page class="an-gallery-page an-search">
+    <form class="an-search__form" @submit.prevent="runSearch(query)">
+      <label class="an-search__field">
+        <q-icon name="search" />
+        <input
+          v-model="query"
+          type="search"
+          placeholder="Search photos, people, places"
+          enterkeyhint="search"
         />
-        <q-btn flat no-caps label="Clear filters" @click="clearFilters" />
-      </div>
-    </q-form>
+      </label>
+    </form>
 
-    <PhotoGridSkeleton v-if="loading" />
-    <AppEmptyState
-      v-else-if="error"
-      icon="cloud_off"
-      title="Search could not be completed"
-      :body="error"
-    />
-    <AppEmptyState
-      v-else-if="!searched"
-      icon="search"
-      title="Search the archive"
-      body="Matching photos will appear here. You can combine words with person, place and year filters."
-    />
-    <AppEmptyState
-      v-else-if="items.length === 0"
-      icon="search_off"
-      title="Nothing matched"
-      body="No photos you can see matched those words and filters. Clear the filters or try a different name, place or year."
-    >
-      <template #actions>
-        <q-btn flat no-caps label="Clear filters" @click="clearFilters" />
-      </template>
-    </AppEmptyState>
-    <div v-else class="an-grid">
-      <PhotoTile
-        v-for="photo in items"
-        :key="photo.id || photo.uuid"
-        :src="photo.thumb_url || photo.thumbUrl || ''"
-        :label="photo.caption || photo.original_name || 'Photo'"
-        :caption="photo.date_label || ''"
-        @open="openPhoto(photo)"
-      />
+    <div class="an-search__chips">
+      <button type="button" @click="chip = 'people'">People</button>
+      <button type="button" @click="chip = 'places'">Places</button>
+      <button type="button" @click="chip = 'years'">Years</button>
     </div>
+
+    <section v-if="gallery.recentSearches.length" class="an-search__recent">
+      <h2>Recent searches</h2>
+      <button
+        v-for="term in gallery.recentSearches"
+        :key="term"
+        type="button"
+        @click="runSearch(term)"
+      >
+        {{ term }}
+      </button>
+    </section>
+    <p v-else class="an-muted an-search__hint">
+      Recent searches will appear here after you look something up.
+    </p>
+
+    <p v-if="chip === 'people'" class="an-muted an-search__hint">
+      People tagged on photos you can see will show here as search shortcuts.
+    </p>
+    <p v-else-if="chip === 'places'" class="an-muted an-search__hint">
+      Places saved on photos you can see will show here as search shortcuts.
+    </p>
+    <p v-else-if="chip === 'years'" class="an-muted an-search__hint">
+      Years from photo dates will show here as search shortcuts.
+    </p>
+
+    <PhotoLibrary
+      v-if="searched"
+      :photos="items"
+      :loading="loading"
+      :error="error"
+      empty-title="Nothing matched"
+      empty-body="No photos you can see matched that search. Try a different name, place or year."
+      @refresh="runSearch(query)"
+    />
   </q-page>
 </template>
 
 <script setup>
 import { ref } from 'vue'
-import { useRouter } from 'vue-router'
-import AppEmptyState from '@/components/AppEmptyState.vue'
-import AppPageHeader from '@/components/AppPageHeader.vue'
-import PhotoGridSkeleton from '@/components/PhotoGridSkeleton.vue'
-import PhotoTile from '@/components/PhotoTile.vue'
+import PhotoLibrary from '@/components/PhotoLibrary.vue'
 import { api, apiErrorMessage, unwrapList } from '@/services/api'
+import { useGalleryStore } from '@/stores/gallery'
 
-const router = useRouter()
+const gallery = useGalleryStore()
 const query = ref('')
-const person = ref('')
-const place = ref('')
-const from = ref('')
-const to = ref('')
+const chip = ref('')
 const items = ref([])
 const loading = ref(false)
 const error = ref('')
 const searched = ref(false)
 
-async function runSearch() {
+async function runSearch(term) {
+  query.value = term
+  gallery.rememberSearch(term)
   loading.value = true
   error.value = ''
   searched.value = true
   try {
     const { data } = await api.get('/api/photos', {
-      params: {
-        q: query.value || undefined,
-        person: person.value || undefined,
-        place: place.value || undefined,
-        from: from.value || undefined,
-        to: to.value || undefined,
-        scope: 'all'
-      }
+      params: { q: term || undefined, scope: 'all' }
     })
     items.value = unwrapList(data)
   } catch (err) {
@@ -115,52 +87,62 @@ async function runSearch() {
     loading.value = false
   }
 }
-
-function clearFilters() {
-  query.value = ''
-  person.value = ''
-  place.value = ''
-  from.value = ''
-  to.value = ''
-  items.value = []
-  searched.value = false
-  error.value = ''
-}
-
-function openPhoto(photo) {
-  router.push({
-    name: 'photo-detail',
-    params: { photoId: photo.uuid || photo.id }
-  })
-}
 </script>
 
 <style scoped>
 .an-search {
-  display: grid;
-  gap: var(--an-space-3);
-  margin-bottom: var(--an-space-5);
+  padding: 8px 12px calc(var(--an-tabbar) + 16px);
 }
 
-.an-search__filters {
-  display: grid;
-  gap: var(--an-space-3);
-}
-
-@media (min-width: 820px) {
-  .an-search__filters {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (min-width: 1024px) {
-  .an-search__filters {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
-.an-search__actions {
+.an-search__field {
   display: flex;
-  gap: var(--an-space-2);
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 0 14px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--an-line) 45%, var(--an-surface));
+}
+
+.an-search__field input {
+  flex: 1;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 1.05rem;
+  outline: none;
+}
+
+.an-search__chips {
+  display: flex;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.an-search__chips button,
+.an-search__recent button {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--an-terracotta) 14%, transparent);
+  color: var(--an-terracotta);
+}
+
+.an-search__recent h2 {
+  margin: 8px 0;
+  font-size: 0.95rem;
+}
+
+.an-search__recent {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.an-search__hint {
+  margin: 8px 0 16px;
+  line-height: 1.5;
 }
 </style>

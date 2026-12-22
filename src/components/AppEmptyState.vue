@@ -1,5 +1,5 @@
 <template>
-  <section class="an-empty an-surface">
+  <section class="an-empty">
     <q-icon :name="icon" size="36px" class="an-empty__icon" />
     <h2 class="an-display an-empty__title">{{ title }}</h2>
     <p class="an-muted an-empty__body">{{ body }}</p>
@@ -19,7 +19,7 @@ defineProps({
 
 <style scoped>
 .an-empty {
-  padding: var(--an-space-6) var(--an-space-5);
+  padding: 48px 24px;
   text-align: center;
 }
 
@@ -28,20 +28,20 @@ defineProps({
 }
 
 .an-empty__title {
-  margin: var(--an-space-3) 0 var(--an-space-2);
-  font-size: 1.4rem;
+  margin: 12px 0 8px;
+  font-size: 1.35rem;
 }
 
 .an-empty__body {
   margin: 0 auto;
-  max-width: 32rem;
+  max-width: 28rem;
   line-height: 1.55;
 }
 
 .an-empty__actions {
   display: flex;
   justify-content: center;
-  gap: var(--an-space-2);
-  margin-top: var(--an-space-4);
+  gap: 8px;
+  margin-top: 16px;
 }
 </style>

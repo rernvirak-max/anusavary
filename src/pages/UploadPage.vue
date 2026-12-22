@@ -1,5 +1,5 @@
 <template>
-  <q-page class="an-page">
+  <q-page class="an-gallery-page an-page">
     <AppPageHeader
       eyebrow="Add"
       title="Upload"
