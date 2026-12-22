@@ -4,8 +4,8 @@
       <p class="an-invite__eyebrow">Family invite</p>
       <h1 class="an-display">Join Anusavary</h1>
       <p class="an-muted">
-        Set your name and password to open the family archive. This invite works
-        once.
+        Set your name, email, and password to open the family archive. This
+        invite works once.
       </p>
       <p v-if="loadError" class="an-invite__error" role="alert">{{
         loadError
@@ -13,10 +13,24 @@
       <q-form v-else class="an-invite__form" @submit.prevent="submit">
         <q-input v-model="name" outlined label="Name" autocomplete="name" />
         <q-input
+          v-model="email"
+          outlined
+          type="email"
+          label="Email"
+          autocomplete="email"
+        />
+        <q-input
           v-model="password"
           outlined
           type="password"
           label="Password"
+          autocomplete="new-password"
+        />
+        <q-input
+          v-model="passwordConfirmation"
+          outlined
+          type="password"
+          label="Confirm password"
           autocomplete="new-password"
         />
         <p v-if="error" class="an-invite__error" role="alert">{{ error }}</p>
@@ -38,14 +52,20 @@
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { apiErrorMessage, ensureCsrf } from '@/services/api'
-import { acceptInvite, loadInvite } from '@/services/family'
+import {
+  acceptInvite,
+  inviteInvalidMessage,
+  loadInvite
+} from '@/services/family'
 import { useAuthStore } from '@/stores/auth'
 
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const name = ref('')
+const email = ref('')
 const password = ref('')
+const passwordConfirmation = ref('')
 const saving = ref(false)
 const error = ref('')
 const loadError = ref('')
@@ -54,17 +74,28 @@ onMounted(async () => {
   try {
     await loadInvite(route.params.token)
   } catch (err) {
-    loadError.value = apiErrorMessage(
-      err,
-      'This invite is missing, expired, or already used.'
-    )
+    loadError.value =
+      inviteInvalidMessage(err) ||
+      apiErrorMessage(
+        err,
+        'This invite link is expired, revoked, or already used. Ask the Admin for a new one.'
+      )
   }
 })
 
 async function submit() {
   error.value = ''
-  if (!name.value.trim() || !password.value) {
-    error.value = 'Enter your name and a password.'
+  if (
+    !name.value.trim() ||
+    !email.value.trim() ||
+    !password.value ||
+    !passwordConfirmation.value
+  ) {
+    error.value = 'Enter your name, email, and password.'
+    return
+  }
+  if (password.value !== passwordConfirmation.value) {
+    error.value = 'The password confirmation does not match.'
     return
   }
   saving.value = true
@@ -72,12 +103,22 @@ async function submit() {
     await ensureCsrf()
     await acceptInvite(route.params.token, {
       name: name.value.trim(),
-      password: password.value
+      email: email.value.trim(),
+      password: password.value,
+      passwordConfirmation: passwordConfirmation.value
     })
     await auth.fetchMe()
-    await router.replace({ name: auth.isAuthenticated ? 'timeline' : 'login' })
+    await router.replace({
+      name: auth.needsPrivacyNotice
+        ? 'privacy'
+        : auth.isAuthenticated
+          ? 'timeline'
+          : 'login'
+    })
   } catch (err) {
-    error.value = apiErrorMessage(err, 'The invite could not be accepted.')
+    error.value =
+      inviteInvalidMessage(err) ||
+      apiErrorMessage(err, 'The invite could not be accepted.')
   } finally {
     saving.value = false
   }

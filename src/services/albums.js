@@ -16,6 +16,7 @@ export function normalizeAlbum(raw) {
     name: raw.name || 'Album',
     owner_id: raw.owner_id ?? null,
     visibility: raw.visibility || 'private',
+    family_permission: raw.family_permission || 'view',
     permission: raw.permission || raw.my_permission || null,
     members,
     photos: unwrapList(raw.photos).map(normalizePhoto).filter(Boolean)

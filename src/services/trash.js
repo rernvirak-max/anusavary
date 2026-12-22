@@ -25,7 +25,8 @@ export function normalizeTrashItem(raw) {
     ...photo,
     deleted_at: raw?.deleted_at || photo.deleted_at || null,
     purge_at: raw?.purge_at || photo.purge_at || null,
-    days_left: daysLeft(raw?.photo ? { ...photo, ...raw } : photo)
+    days_left: daysLeft(raw?.photo ? { ...photo, ...raw } : photo),
+    removed_by_admin: Boolean(raw?.removed_by_admin || photo.removed_by_admin)
   }
 }
 
@@ -51,6 +52,19 @@ export async function deletePhotoForever(photo) {
   await api.delete(`/api/trash/${id}`)
 }
 
-export async function emptyTrash() {
-  await api.delete('/api/trash')
+export async function emptyTrash(items) {
+  for (const item of items) {
+    await deletePhotoForever(item)
+  }
+}
+
+export async function hidePhoto(photo) {
+  const id = photoRouteId(photo)
+  const { data } = await api.post(`/api/admin/photos/${id}/hide`)
+  return normalizePhoto(unwrapRecord(data) || photo)
+}
+
+export async function adminTrashPhoto(photo) {
+  const id = photoRouteId(photo)
+  await api.delete(`/api/admin/photos/${id}`)
 }

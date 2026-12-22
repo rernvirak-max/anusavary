@@ -145,8 +145,7 @@ import AppPageHeader from '@/components/AppPageHeader.vue'
 import { apiErrorMessage, ensureCsrf } from '@/services/api'
 import {
   createInvite as createInviteRequest,
-  listInvites,
-  listMembers,
+  loadFamily,
   removeMember,
   revokeInvite,
   updateMemberRole
@@ -164,8 +163,7 @@ const error = ref('')
 const removing = ref(null)
 const roleOptions = [
   { label: 'Member', value: 'member' },
-  { label: 'Viewer', value: 'viewer' },
-  { label: 'Admin', value: 'admin' }
+  { label: 'Viewer', value: 'viewer' }
 ]
 
 function roleLabel(value) {
@@ -178,12 +176,11 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    const [userRows, inviteRows] = await Promise.all([
-      listMembers(),
-      listInvites()
-    ])
-    members.value = userRows
-    invites.value = inviteRows.filter(invite => invite.status !== 'accepted')
+    const family = await loadFamily()
+    members.value = family.members
+    invites.value = family.invitations.filter(
+      invite => invite.status !== 'accepted'
+    )
   } catch (err) {
     members.value = []
     invites.value = []

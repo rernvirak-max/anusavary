@@ -47,10 +47,12 @@ async function accept() {
     await ensureCsrf()
     await acceptPrivacyNotice()
     await auth.fetchMe()
-    if (auth.needsPrivacyNotice && auth.user) {
+    if (auth.user) {
       auth.user = {
         ...auth.user,
-        privacy_notice_accepted_at: new Date().toISOString()
+        privacy_notice_accepted_at:
+          auth.user.privacy_notice_accepted_at || new Date().toISOString(),
+        privacy_notice_required: false
       }
     }
     await router.replace({ name: 'timeline' })
