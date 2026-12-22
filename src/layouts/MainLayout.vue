@@ -3,44 +3,20 @@
     <q-header
       v-if="!gallery.viewerOpen"
       class="an-topbar"
-      :class="{ 'an-topbar--hidden': topHidden && isCompact }"
+      :class="{ 'an-topbar--compact': collapsed }"
     >
-      <div class="an-topbar__inner">
-        <div>
-          <p class="an-topbar__kicker">{{ auth.roleLabel }}</p>
-          <h1 class="an-display an-topbar__title">{{ title }}</h1>
-        </div>
-        <div class="an-topbar__actions">
-          <ThemeToggle />
-          <q-btn flat round dense icon="more_horiz" aria-label="Account">
-            <q-menu>
-              <q-list style="min-width: 200px">
-                <q-item>
-                  <q-item-section>
-                    <q-item-label>{{ auth.user?.name }}</q-item-label>
-                    <q-item-label caption>{{ auth.user?.email }}</q-item-label>
-                  </q-item-section>
-                </q-item>
-                <q-item clickable v-close-popup to="/trash">
-                  <q-item-section>Trash</q-item-section>
-                </q-item>
-                <q-item
-                  v-if="auth.isAdmin"
-                  clickable
-                  v-close-popup
-                  to="/family"
-                >
-                  <q-item-section>Family</q-item-section>
-                </q-item>
-                <q-separator />
-                <q-item clickable v-close-popup @click="signOut">
-                  <q-item-section>Sign out</q-item-section>
-                </q-item>
-              </q-list>
-            </q-menu>
-          </q-btn>
-        </div>
+      <div class="an-topbar__row">
+        <p class="an-display an-topbar__wordmark">Anusavary</p>
+        <button
+          type="button"
+          class="an-avatar"
+          aria-label="Open profile and settings"
+          @click="profileOpen = true"
+        >
+          {{ initials }}
+        </button>
       </div>
+      <h1 class="an-display an-topbar__title">{{ title }}</h1>
     </q-header>
 
     <q-drawer
@@ -73,7 +49,6 @@
       class="an-fab"
       round
       unelevated
-      color="primary"
       icon="add"
       aria-label="Upload photos"
       to="/upload"
@@ -90,31 +65,34 @@
           :to="tab.to"
           class="an-tabbar__item"
         >
-          <q-icon :name="tab.icon" size="22px" />
+          <span class="an-tabbar__pill">
+            <q-icon :name="tab.icon" size="22px" />
+          </span>
           <span>{{ tab.label }}</span>
         </router-link>
       </nav>
     </q-footer>
+
+    <ProfileSheet :open="profileOpen" @close="profileOpen = false" />
   </q-layout>
 </template>
 
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useQuasar } from 'quasar'
-import { useRoute, useRouter } from 'vue-router'
-import ThemeToggle from '@/components/ThemeToggle.vue'
+import { useRoute } from 'vue-router'
+import ProfileSheet from '@/components/ProfileSheet.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useGalleryStore } from '@/stores/gallery'
 
 const $q = useQuasar()
 const route = useRoute()
-const router = useRouter()
 const auth = useAuthStore()
 const gallery = useGalleryStore()
 
 const isCompact = computed(() => $q.screen.lt.md)
-const topHidden = ref(false)
-let lastY = 0
+const collapsed = ref(false)
+const profileOpen = ref(false)
 
 const title = computed(() => {
   if (route.name === 'albums' || route.name === 'album-detail') return 'Albums'
@@ -126,6 +104,16 @@ const title = computed(() => {
   return 'Photos'
 })
 
+const initials = computed(() => {
+  const name = auth.user?.name || auth.user?.email || 'A'
+  return name
+    .split(' ')
+    .map(part => part[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase()
+})
+
 const tabItems = computed(() => [
   { to: '/timeline', label: 'Photos', icon: 'photo_library' },
   { to: '/albums', label: 'Albums', icon: 'photo_album' },
@@ -134,9 +122,7 @@ const tabItems = computed(() => [
 ])
 
 function onScroll() {
-  const y = window.scrollY || 0
-  topHidden.value = y > lastY && y > 24
-  lastY = y
+  collapsed.value = (window.scrollY || 0) > 28
 }
 
 onMounted(() => {
@@ -146,48 +132,49 @@ onMounted(() => {
 onUnmounted(() => {
   window.removeEventListener('scroll', onScroll)
 })
-
-async function signOut() {
-  await auth.logout()
-  await router.push({ name: 'login' })
-}
 </script>
 
 <style scoped>
 .an-topbar {
-  padding-top: var(--an-safe-top);
-  transition: transform 0.2s ease;
+  padding: var(--an-safe-top) 16px 8px;
+  transition: padding 0.2s ease;
 }
 
-.an-topbar--hidden {
-  transform: translateY(-110%);
-}
-
-.an-topbar__inner {
+.an-topbar__row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 52px;
-  padding: 0 12px 0 16px;
+  min-height: 36px;
 }
 
-.an-topbar__kicker {
+.an-topbar__wordmark {
   margin: 0;
-  color: var(--an-muted);
-  font-size: 0.7rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 0.95rem;
+  color: var(--an-brass);
 }
 
 .an-topbar__title {
-  margin: 0;
-  font-size: 1.35rem;
-  line-height: 1.1;
+  margin: 4px 0 0;
+  font-size: 2.15rem;
+  line-height: 1;
+  transition:
+    font-size 0.2s ease,
+    margin 0.2s ease;
 }
 
-.an-topbar__actions {
-  display: flex;
-  align-items: center;
+.an-topbar--compact .an-topbar__title {
+  font-size: 1.15rem;
+  margin-top: 0;
+}
+
+.an-avatar {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: linear-gradient(145deg, var(--an-terracotta), var(--an-brass));
+  color: white;
+  font-weight: 700;
 }
 
 .an-rail {
@@ -220,9 +207,25 @@ async function signOut() {
   text-decoration: none;
 }
 
+.an-tabbar__item:active {
+  transform: scale(0.94);
+}
+
+.an-tabbar__pill {
+  display: grid;
+  place-items: center;
+  min-width: 52px;
+  height: 30px;
+  border-radius: 999px;
+}
+
 .an-rail__item.router-link-active,
 .an-tabbar__item.router-link-active {
   color: var(--an-terracotta);
+}
+
+.an-tabbar__item.router-link-active .an-tabbar__pill {
+  background: color-mix(in srgb, var(--an-terracotta) 16%, transparent);
 }
 
 .an-tabbar {
@@ -232,7 +235,7 @@ async function signOut() {
 .an-tabbar__nav {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  min-height: 56px;
+  min-height: 64px;
 }
 
 .an-fab {
@@ -240,8 +243,11 @@ async function signOut() {
   right: 16px;
   bottom: calc(var(--an-tabbar) + 12px);
   z-index: 20;
-  width: 56px;
-  height: 56px;
+  width: 58px;
+  height: 58px;
+  color: white;
+  background: linear-gradient(145deg, #c46a4a, #8c4a32) !important;
+  box-shadow: 0 12px 24px rgba(140, 74, 50, 0.35);
 }
 
 @media (min-width: 1024px) {

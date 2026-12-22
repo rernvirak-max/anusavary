@@ -95,8 +95,10 @@ onUnmounted(() => {
   border: 0;
   aspect-ratio: 1;
   overflow: hidden;
+  border-radius: 6px;
   background: color-mix(in srgb, var(--an-line) 55%, var(--an-paper));
   color: var(--an-muted);
+  animation: an-fade-in 0.28s ease;
 }
 
 .an-cell__image,
@@ -127,5 +129,9 @@ onUnmounted(() => {
   right: 4px;
   color: white;
   filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
+}
+
+.an-cell--selected .an-cell__check {
+  animation: an-bounce 0.28s ease;
 }
 </style>

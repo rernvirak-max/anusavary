@@ -59,13 +59,59 @@ export function groupPhotos(photos, density) {
   for (const photo of photos) {
     const key = groupKey(photo, density)
     if (!index.has(key)) {
-      const group = { key, label: key, photos: [] }
+      const group = { key, label: key, photos: [], places: new Set() }
       index.set(key, group)
       groups.push(group)
     }
-    index.get(key).photos.push(photo)
+    const group = index.get(key)
+    group.photos.push(photo)
+    const place = photo?.place?.name || photo?.place_name
+    if (place) group.places.add(place)
   }
-  return groups
+  return groups.map(group => ({
+    ...group,
+    count: group.photos.length,
+    subtitle: [
+      group.places.size ? [...group.places].slice(0, 2).join(', ') : '',
+      group.photos.length === 1 ? '1 photo' : `${group.photos.length} photos`
+    ]
+      .filter(Boolean)
+      .join(' · ')
+  }))
+}
+
+export function memoryCards(photos) {
+  const today = new Date()
+  const onThisDay = photos.filter(photo => {
+    const raw = photoDate(photo)
+    if (!raw) return false
+    const date = new Date(raw)
+    return (
+      !Number.isNaN(date.getTime()) &&
+      date.getMonth() === today.getMonth() &&
+      date.getDate() === today.getDate() &&
+      date.getFullYear() !== today.getFullYear()
+    )
+  })
+  if (onThisDay.length) {
+    return [
+      {
+        id: 'on-this-day',
+        title: 'On this day',
+        subtitle:
+          onThisDay.length === 1 ? '1 photo' : `${onThisDay.length} photos`,
+        photo: onThisDay[0]
+      }
+    ]
+  }
+  return groupPhotos(photos, 'months')
+    .slice(0, 6)
+    .map(group => ({
+      id: group.key,
+      title: group.label,
+      subtitle: group.subtitle,
+      photo: group.photos[0]
+    }))
 }
 
 export function columnsForDensity(density, width) {

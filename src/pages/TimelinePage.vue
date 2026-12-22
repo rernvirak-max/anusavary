@@ -6,6 +6,7 @@
       :error="error"
       empty-title="No photos in this library yet"
       empty-body="Photos you own, and photos shared with you, will appear here in a dense grid grouped by date."
+      show-memories
       @refresh="load"
     >
       <template #empty-actions>

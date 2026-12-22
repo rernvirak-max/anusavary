@@ -9,6 +9,38 @@
       {{ refreshing ? 'Refreshing…' : 'Pull to refresh' }}
     </div>
 
+    <section v-if="showMemories && !loading" class="an-memories">
+      <div class="an-memories__head">
+        <h2 class="an-display">Memories</h2>
+        <p class="an-muted">On this day and recent months</p>
+      </div>
+      <div v-if="memories.length" class="an-memories__row">
+        <button
+          v-for="card in memories"
+          :key="card.id"
+          type="button"
+          class="an-memory"
+          @click="card.photo && onOpen(card.photo)"
+        >
+          <img
+            v-if="photoThumb(card.photo)"
+            :src="photoThumb(card.photo)"
+            :alt="card.title"
+          />
+          <span v-else class="an-memory__empty">No preview yet</span>
+          <span class="an-memory__meta">
+            <strong>{{ card.title }}</strong>
+            <small>{{ card.subtitle }}</small>
+          </span>
+        </button>
+      </div>
+      <AppEmptyState
+        v-else
+        title="No memories yet"
+        body="When the archive has dated photos, On this day and monthly memories will appear here as large cards."
+      />
+    </section>
+
     <div class="an-library__toolbar">
       <div class="an-density" role="tablist" aria-label="Grid density">
         <button
@@ -57,7 +89,10 @@
         :key="group.key"
         class="an-library__group"
       >
-        <h2 class="an-library__header">{{ group.label }}</h2>
+        <h2 class="an-library__header an-display">
+          {{ group.label }}
+          <small>{{ group.subtitle }}</small>
+        </h2>
         <div class="an-dense-grid" :class="`an-dense-grid--${gallery.density}`">
           <PhotoCell
             v-for="photo in visiblePhotos(group.photos)"
@@ -119,6 +154,7 @@ import { useGalleryStore } from '@/stores/gallery'
 import {
   columnsForDensity,
   groupPhotos,
+  memoryCards,
   photoId,
   photoThumb
 } from '@/utils/photos'
@@ -132,7 +168,8 @@ const props = defineProps({
     type: String,
     default:
       'Photos you can see will appear here in a dense grid, grouped by date.'
-  }
+  },
+  showMemories: { type: Boolean, default: false }
 })
 
 const emit = defineEmits(['refresh'])
@@ -157,6 +194,7 @@ const columns = computed(() =>
   columnsForDensity(gallery.density, $q.screen.width)
 )
 const groups = computed(() => groupPhotos(props.photos, gallery.density))
+const memories = computed(() => memoryCards(props.photos))
 
 watch(
   () => props.photos,
@@ -301,14 +339,91 @@ onUnmounted(() => window.removeEventListener('scroll', onScroll))
   font-weight: 600;
 }
 
+.an-memories {
+  padding: 8px 0 4px;
+}
+
+.an-memories__head {
+  padding: 0 16px 10px;
+}
+
+.an-memories__head h2 {
+  margin: 0;
+  font-size: 1.45rem;
+}
+
+.an-memories__head p {
+  margin: 2px 0 0;
+}
+
+.an-memories__row {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  padding: 0 16px 12px;
+  scroll-snap-type: x mandatory;
+}
+
+.an-memory {
+  position: relative;
+  flex: 0 0 168px;
+  height: 220px;
+  padding: 0;
+  border: 0;
+  border-radius: 22px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--an-line) 55%, var(--an-paper));
+  scroll-snap-align: start;
+  color: white;
+  text-align: left;
+}
+
+.an-memory img,
+.an-memory__empty {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.an-memory__empty {
+  display: grid;
+  place-items: center;
+  color: var(--an-muted);
+}
+
+.an-memory__meta {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  gap: 2px;
+  padding: 28px 12px 12px;
+  background: linear-gradient(transparent, rgba(20, 14, 10, 0.72));
+}
+
 .an-library__header {
   position: sticky;
   top: var(--an-topbar);
   z-index: 2;
+  display: grid;
+  gap: 2px;
   margin: 0;
-  padding: 10px 12px 8px;
+  padding: 14px 16px 10px;
   background: color-mix(in srgb, var(--an-paper) 92%, transparent);
-  font-size: 0.95rem;
+  font-size: 1.35rem;
+}
+
+.an-library__header small {
+  font-family: var(--an-font-body);
+  font-size: 0.82rem;
+  font-weight: 400;
+  color: var(--an-muted);
+}
+
+.an-dense-grid {
+  padding: 0 4px;
+  transition: gap 0.2s ease;
 }
 
 .an-dense-grid {

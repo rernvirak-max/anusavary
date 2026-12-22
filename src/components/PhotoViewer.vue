@@ -1,6 +1,7 @@
 <template>
   <div
     class="an-viewer"
+    :style="bleedStyle"
     @click="toggleOverlay"
     @touchstart.passive="onTouchStart"
     @touchmove.prevent="onTouchMove"
@@ -15,6 +16,7 @@
       <span />
     </div>
 
+    <div class="an-viewer__bleed" aria-hidden="true" />
     <div
       class="an-viewer__stage"
       :style="{
@@ -57,9 +59,12 @@
     </div>
 
     <section v-if="infoOpen" class="an-viewer__info" @click.stop>
-      <button type="button" class="an-viewer__handle" @click="infoOpen = false">
-        Close details
-      </button>
+      <button
+        type="button"
+        class="an-viewer__handle"
+        aria-label="Close details"
+        @click="infoOpen = false"
+      />
       <h2 class="an-display">Details</h2>
       <p><strong>Date</strong> {{ dateLabel }}</p>
       <p
@@ -114,6 +119,11 @@ const peopleLabel = computed(() => {
 })
 const originalHref = computed(
   () => `${apiBaseUrl}/api/photos/${photoId(photo.value)}/original`
+)
+const bleedStyle = computed(() =>
+  webSrc.value
+    ? { '--an-bleed': `url("${webSrc.value}")` }
+    : { '--an-bleed': 'none' }
 )
 
 function close() {
@@ -191,9 +201,20 @@ function pinchDistance(event) {
   position: fixed;
   inset: 0;
   z-index: 7000;
-  background: #000;
+  background: #070605;
   color: #fff;
   overflow: hidden;
+}
+
+.an-viewer__bleed {
+  position: absolute;
+  inset: -40px;
+  background-image: var(--an-bleed);
+  background-size: cover;
+  background-position: center;
+  filter: blur(36px) saturate(1.1);
+  opacity: 0.45;
+  transform: scale(1.08);
 }
 
 .an-viewer__top,
@@ -212,8 +233,8 @@ function pinchDistance(event) {
 .an-viewer__bar {
   top: auto;
   bottom: 0;
-  padding: 8px 8px calc(10px + var(--an-safe-bottom));
-  background: linear-gradient(to top, rgba(0, 0, 0, 0.7), transparent);
+  padding: 12px 8px calc(12px + var(--an-safe-bottom));
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.78), transparent);
 }
 
 .an-viewer__bar button,
@@ -232,6 +253,8 @@ function pinchDistance(event) {
 }
 
 .an-viewer__stage {
+  position: relative;
+  z-index: 1;
   height: 100%;
   display: grid;
   place-items: center;
@@ -258,15 +281,18 @@ function pinchDistance(event) {
   max-height: 70%;
   overflow: auto;
   padding: 16px 16px calc(20px + var(--an-safe-bottom));
-  background: #161311;
-  border-radius: 18px 18px 0 0;
+  background: #1a1613;
+  border-radius: 24px 24px 0 0;
+  box-shadow: 0 -16px 40px rgba(0, 0, 0, 0.35);
 }
 
 .an-viewer__handle {
-  width: 100%;
+  display: block;
+  width: 42px;
+  height: 5px;
+  margin: 0 auto 14px;
   border: 0;
-  background: transparent;
-  color: #d8cfc4;
-  min-height: 36px;
+  border-radius: 999px;
+  background: #5a5148;
 }
 </style>

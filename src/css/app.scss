@@ -2,18 +2,20 @@
 @import '@fontsource/fraunces/latin-600.css';
 @import '@fontsource/source-sans-3/latin-400.css';
 @import '@fontsource/source-sans-3/latin-600.css';
+@import '@fontsource/noto-sans-khmer/khmer-400.css';
+@import '@fontsource/noto-sans-khmer/khmer-600.css';
 
 :root {
-  --an-paper: #f4ede3;
-  --an-surface: #fbf7f1;
-  --an-ink: #2a2118;
-  --an-muted: #6f6256;
-  --an-line: #e2d5c4;
-  --an-terracotta: #8c4a32;
-  --an-brass: #b08958;
-  --an-olive: #5c6b4a;
-  --an-shadow: 0 10px 30px rgba(42, 33, 24, 0.08);
-  --an-radius: 16px;
+  --an-paper: #f7f1e8;
+  --an-surface: #fffaf4;
+  --an-ink: #241c16;
+  --an-muted: #74685c;
+  --an-line: #e6d8c8;
+  --an-terracotta: #9a4d34;
+  --an-brass: #c4a06a;
+  --an-olive: #5d6d4c;
+  --an-shadow: 0 18px 40px rgba(36, 28, 22, 0.12);
+  --an-radius: 18px;
   --an-space-1: 4px;
   --an-space-2: 8px;
   --an-space-3: 12px;
@@ -21,24 +23,28 @@
   --an-space-5: 24px;
   --an-space-6: 32px;
   --an-space-7: 48px;
-  --an-font-display: 'Fraunces', 'Iowan Old Style', Palatino, Georgia, serif;
-  --an-font-body: 'Source Sans 3', 'Segoe UI', system-ui, sans-serif;
+  --an-font-display:
+    'Fraunces', 'Noto Sans Khmer', 'Iowan Old Style', Palatino, Georgia, serif;
+  --an-font-body:
+    'Source Sans 3', 'Noto Sans Khmer', 'Segoe UI', system-ui, sans-serif;
   --an-safe-top: env(safe-area-inset-top);
   --an-safe-bottom: env(safe-area-inset-bottom);
-  --an-tabbar: calc(56px + var(--an-safe-bottom));
-  --an-topbar: calc(52px + var(--an-safe-top));
+  --an-tabbar: calc(64px + var(--an-safe-bottom));
+  --an-topbar: calc(56px + var(--an-safe-top));
+  --an-glass: color-mix(in srgb, var(--an-paper) 72%, transparent);
 }
 
 body.body--dark {
-  --an-paper: #1a1612;
-  --an-surface: #241e19;
-  --an-ink: #f3eadf;
-  --an-muted: #b7a99a;
-  --an-line: #3a322a;
-  --an-terracotta: #d08a6a;
-  --an-brass: #d4b483;
-  --an-olive: #9aaf86;
-  --an-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+  --an-paper: #14110e;
+  --an-surface: #1e1915;
+  --an-ink: #f6eee4;
+  --an-muted: #b7aa9c;
+  --an-line: #342c26;
+  --an-terracotta: #e09a78;
+  --an-brass: #ddc08a;
+  --an-olive: #a8bb90;
+  --an-shadow: 0 18px 40px rgba(0, 0, 0, 0.38);
+  --an-glass: color-mix(in srgb, var(--an-paper) 68%, transparent);
 }
 
 html,
@@ -56,7 +62,7 @@ body {
 .an-display {
   font-family: var(--an-font-display);
   font-weight: 600;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.03em;
 }
 
 .an-page {
@@ -90,24 +96,6 @@ body {
   border-radius: var(--an-radius);
 }
 
-.an-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 2px;
-}
-
-@media (min-width: 820px) {
-  .an-grid {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-}
-
-@media (min-width: 1440px) {
-  .an-grid {
-    grid-template-columns: repeat(8, minmax(0, 1fr));
-  }
-}
-
 .an-skeleton {
   position: relative;
   overflow: hidden;
@@ -134,16 +122,52 @@ body {
   }
 }
 
+@keyframes an-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes an-bounce {
+  0% {
+    transform: scale(0.6);
+  }
+  60% {
+    transform: scale(1.15);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
 .q-header,
 .q-footer,
 .q-drawer {
-  background: color-mix(in srgb, var(--an-paper) 88%, transparent);
+  background: var(--an-glass);
   color: var(--an-ink);
-  backdrop-filter: blur(16px);
+  backdrop-filter: blur(22px) saturate(1.2);
 }
 
 .q-tab,
 .q-item,
 .q-btn {
   min-height: 44px;
+}
+
+.an-page-enter-active,
+.an-page-leave-active {
+  transition:
+    opacity 0.22s ease,
+    transform 0.22s ease;
+}
+
+.an-page-enter-from,
+.an-page-leave-to {
+  opacity: 0;
+  transform: translateY(8px);
 }
