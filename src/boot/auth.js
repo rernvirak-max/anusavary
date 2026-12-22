@@ -1,8 +1,27 @@
 import { defineBoot } from '#q-app'
 import { useAuthStore } from '@/stores/auth'
 
+import { api } from '@/services/api'
+
 export default defineBoot(async ({ router }) => {
   const auth = useAuthStore()
+  api.interceptors.response.use(
+    response => response,
+    error => {
+      if (
+        error?.response?.status === 409 &&
+        error.response?.data?.code === 'privacy_notice_required'
+      ) {
+        if (auth.user) {
+          auth.user = { ...auth.user, privacy_notice_required: true }
+        }
+        if (router.currentRoute.value.name !== 'privacy') {
+          router.replace({ name: 'privacy' })
+        }
+      }
+      return Promise.reject(error)
+    }
+  )
   await auth.fetchMe()
 
   router.beforeEach(async to => {

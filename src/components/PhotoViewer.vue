@@ -58,6 +58,10 @@
         <q-icon name="download" />
         <span>Download</span>
       </a>
+      <button v-if="auth.canModerate" type="button" @click="hide">
+        <q-icon name="visibility_off" />
+        <span>Hide</span>
+      </button>
       <button v-if="canDelete" type="button" @click="remove">
         <q-icon name="delete" />
         <span>Delete</span>
@@ -163,7 +167,12 @@ import ShareSheet from '@/components/ShareSheet.vue'
 import { apiBaseUrl, apiErrorMessage, ensureCsrf } from '@/services/api'
 import { updatePhoto } from '@/services/photos'
 import { visibilityLabel } from '@/services/sharing'
-import { restorePhoto, trashPhoto } from '@/services/trash'
+import {
+  adminTrashPhoto,
+  hidePhoto,
+  restorePhoto,
+  trashPhoto
+} from '@/services/trash'
 import { useAuthStore } from '@/stores/auth'
 import { useGalleryStore } from '@/stores/gallery'
 import {
@@ -203,7 +212,9 @@ const canEdit = computed(() => {
   return String(photo.value.owner_id) === String(auth.user?.id)
 })
 const canShare = computed(() => canEdit.value && auth.canShare)
-const canDelete = computed(() => canEdit.value && auth.canDelete)
+const canDelete = computed(
+  () => (canEdit.value && auth.canDelete) || auth.canModerate
+)
 const peopleLabel = computed(() => {
   const people = photo.value?.people
   if (!Array.isArray(people) || people.length === 0)
@@ -321,12 +332,35 @@ function onShared({ photos }) {
   }
 }
 
+async function hide() {
+  const current = photo.value
+  if (!current) return
+  try {
+    await ensureCsrf()
+    const hidden = await hidePhoto(current)
+    if (hidden) gallery.replacePhoto(hidden)
+    $q.notify({ message: 'Photo hidden.', color: 'dark' })
+  } catch (error) {
+    $q.notify({
+      message: apiErrorMessage(error, 'The photo could not be hidden.'),
+      color: 'dark'
+    })
+  }
+}
+
 async function remove() {
   const current = photo.value
   if (!current) return
   try {
     await ensureCsrf()
-    await trashPhoto(current)
+    if (
+      auth.canModerate &&
+      String(current.owner_id) !== String(auth.user?.id)
+    ) {
+      await adminTrashPhoto(current)
+    } else {
+      await trashPhoto(current)
+    }
     gallery.removePhotos([photoId(current)])
     $q.notify({
       message: 'Moved to Trash',

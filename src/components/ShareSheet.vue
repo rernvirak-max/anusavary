@@ -35,7 +35,34 @@
           </button>
         </div>
 
+        <div v-if="visibility === 'family' && album" class="an-share__people">
+          <p class="an-muted">Family permission</p>
+          <button
+            type="button"
+            class="an-share__person"
+            :class="{ 'is-on': familyPermission === 'view' }"
+            @click="familyPermission = 'view'"
+          >
+            View only
+          </button>
+          <button
+            type="button"
+            class="an-share__person"
+            :class="{ 'is-on': familyPermission === 'contribute' }"
+            @click="familyPermission = 'contribute'"
+          >
+            Can add photos
+          </button>
+        </div>
+
         <div v-if="visibility === 'shared'" class="an-share__people">
+          <input
+            v-model="query"
+            class="an-share__search"
+            type="search"
+            placeholder="Search family members"
+            @input="searchPeople"
+          />
           <p v-if="peopleError" class="an-share__error">{{ peopleError }}</p>
           <p v-else-if="!people.length" class="an-muted">
             Family members you can share with will appear here.
@@ -48,7 +75,7 @@
             <input v-model="selectedIds" type="checkbox" :value="person.id" />
             <span>
               <strong>{{ person.name }}</strong>
-              <small>{{ person.email }}</small>
+              <small>{{ person.role }}</small>
             </span>
           </label>
         </div>
@@ -98,6 +125,8 @@ const emit = defineEmits(['close', 'saved'])
 
 const auth = useAuthStore()
 const visibility = ref('private')
+const familyPermission = ref('view')
+const query = ref('')
 const selectedIds = ref([])
 const people = ref([])
 const peopleError = ref('')
@@ -139,25 +168,34 @@ watch(
     if (!open) return
     const source = props.album || props.photos[0] || {}
     visibility.value = source.visibility || 'private'
+    familyPermission.value = source.family_permission || 'view'
+    query.value = ''
     selectedIds.value = Array.isArray(source.shared_user_ids)
       ? [...source.shared_user_ids]
-      : []
+      : Array.isArray(source.members)
+        ? source.members.map(member => member.id)
+        : []
     saveError.value = ''
     peopleError.value = ''
-    try {
-      const rows = await listShareablePeople()
-      people.value = rows.filter(
-        person => String(person.id) !== String(auth.user?.id)
-      )
-    } catch (error) {
-      people.value = []
-      peopleError.value = apiErrorMessage(
-        error,
-        'Family members could not be loaded.'
-      )
-    }
+    await searchPeople()
   }
 )
+
+async function searchPeople() {
+  peopleError.value = ''
+  try {
+    const rows = await listShareablePeople(query.value)
+    people.value = rows.filter(
+      person => String(person.id) !== String(auth.user?.id)
+    )
+  } catch (error) {
+    people.value = []
+    peopleError.value = apiErrorMessage(
+      error,
+      'Family members could not be loaded.'
+    )
+  }
+}
 
 async function save() {
   saving.value = true
@@ -166,7 +204,8 @@ async function save() {
     await ensureCsrf()
     const payload = {
       visibility: visibility.value,
-      userIds: selectedIds.value
+      userIds: selectedIds.value,
+      familyPermission: familyPermission.value
     }
     if (props.album?.id) {
       const album = await updateAlbumSharing(props.album.id, payload)
@@ -265,6 +304,18 @@ async function save() {
 .an-share__person small {
   display: block;
   color: var(--an-muted);
+}
+
+.an-share__search {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 0 12px;
+  border: 1px solid var(--an-line);
+  border-radius: 12px;
+  background: var(--an-paper);
+  color: inherit;
+  font: inherit;
 }
 
 .an-share__error {

@@ -50,6 +50,7 @@
         <div>
           <strong>{{ item.caption || item.original_name || 'Photo' }}</strong>
           <small>{{ daysLabel(item) }}</small>
+          <small v-if="item.removed_by_admin">Removed by Admin</small>
         </div>
         <div class="an-trash__actions">
           <button type="button" @click="restore(item)">Restore</button>
@@ -148,7 +149,7 @@ async function confirmDestroy() {
   try {
     await ensureCsrf()
     if (confirmEmpty.value) {
-      await emptyTrash()
+      await emptyTrash(items.value)
       items.value = []
     } else if (pendingDelete.value) {
       await deletePhotoForever(pendingDelete.value)
