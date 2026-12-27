@@ -681,11 +681,12 @@ onUnmounted(() => {
   bottom: calc(var(--an-tabbar) + 28px);
   z-index: 15;
   display: flex;
-  gap: 2px;
-  padding: 3px;
+  gap: 4px;
+  padding: 4px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--an-fill) 78%, transparent);
-  backdrop-filter: blur(18px) saturate(1.4);
+  background: var(--an-glass-strong);
+  box-shadow: var(--an-shadow);
+  backdrop-filter: var(--an-blur);
   transform: translateX(-50%);
 }
 
@@ -693,8 +694,8 @@ onUnmounted(() => {
   border: 0;
   background: transparent;
   color: var(--an-ink);
-  min-height: 32px;
-  padding: 0 12px;
+  min-height: 34px;
+  padding: 0 14px;
   border-radius: 999px;
   font: inherit;
   font-size: 13px;
@@ -702,8 +703,8 @@ onUnmounted(() => {
 }
 
 .an-density__btn--on {
-  background: var(--an-paper);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  background: #111;
+  color: #fff;
 }
 
 .an-memories {
@@ -801,11 +802,12 @@ onUnmounted(() => {
   padding: 0;
   overflow: hidden;
   border: 0;
-  border-radius: 12px;
+  border-radius: 24px;
   background: var(--an-fill);
   color: white;
   text-align: left;
   transition: transform 0.12s ease;
+  box-shadow: var(--an-shadow-soft);
 }
 
 .an-cover:active {
@@ -858,16 +860,17 @@ onUnmounted(() => {
 
 .an-selectbar {
   position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  left: 12px;
+  right: 12px;
+  bottom: calc(10px + var(--an-safe-bottom));
   z-index: 3000;
   display: grid;
   gap: 8px;
-  padding: 10px 12px calc(10px + var(--an-safe-bottom));
-  background: var(--an-glass);
-  border-top: 0.5px solid var(--an-line);
-  backdrop-filter: blur(22px) saturate(1.4);
+  padding: 12px 14px;
+  border-radius: 24px;
+  background: var(--an-glass-strong);
+  box-shadow: var(--an-shadow);
+  backdrop-filter: var(--an-blur);
 }
 
 .an-selectbar__actions {
@@ -886,8 +889,9 @@ onUnmounted(() => {
   min-height: 44px;
   border: 0;
   background: transparent;
-  color: var(--an-blue);
+  color: var(--an-ink);
   font: inherit;
+  font-weight: 600;
 }
 
 .an-selectbar__actions button:last-child {
@@ -916,12 +920,6 @@ onUnmounted(() => {
 @media (min-width: 820px) {
   .an-density {
     bottom: 16px;
-  }
-}
-
-@media (min-width: 1024px) {
-  .an-selectbar {
-    left: 248px;
   }
 }
 </style>

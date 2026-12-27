@@ -81,4 +81,4 @@ Keep the API on its own Coolify service. Configure Sanctum stateful domains and 
 - Download original uses `GET /api/photos/{uuid}/original?download=1`. Multi-select download uses `POST /api/downloads` and polls `GET /api/downloads/{id}`.
 - **Viewer** does not see Upload, Edit, Share, Delete, or Download original. Admin-only Family settings stay hidden from Members and Viewers.
 
-Under 820 px the app uses a bottom tab bar: Photos, Albums, Shared and Search. From 820 px to 1023 px it uses a collapsible rail. From 1024 px it uses a full left sidebar and a wide top bar with search.
+Home is the default landing screen (date strip, featured memory, counts, recent photos, and a dark quick-actions tray). From 900 px up, primary destinations use a centered pill nav (Home, Library, Albums, Shared, Search). Under 900 px the same destinations use a glass bottom dock; Home hides that dock because the tray covers quick actions. Upload, Trash, Family, and account settings stay in the header / profile sheet.

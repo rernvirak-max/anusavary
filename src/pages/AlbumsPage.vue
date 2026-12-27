@@ -1,5 +1,10 @@
 <template>
   <q-page class="an-gallery-page an-albums">
+    <header class="an-albums__intro">
+      <p class="an-albums__eyebrow">Collections</p>
+      <h1 class="an-display">Albums</h1>
+      <p class="an-muted">Covers, shared albums, and library shortcuts.</p>
+    </header>
     <section class="an-albums__section">
       <h2 class="an-display an-albums__heading">My albums</h2>
       <PhotoGridSkeleton v-if="loading" :count="4" :columns="2" />
@@ -198,14 +203,7 @@ const utilityRows = computed(() => [
     icon: 'favorite',
     label: 'Favorites',
     count: favoriteCount.value,
-    open: () => router.push({ name: 'timeline' })
-  },
-  {
-    id: 'videos',
-    icon: 'videocam',
-    label: 'Videos',
-    count: 0,
-    open: () => router.push({ name: 'timeline' })
+    open: () => router.push({ name: 'timeline', query: { view: 'favorites' } })
   },
   {
     id: 'recent',
@@ -229,13 +227,36 @@ const utilityRows = computed(() => [
   padding: 8px 16px calc(var(--an-tabbar) + 24px);
 }
 
+.an-albums__intro {
+  margin-bottom: 18px;
+}
+
+.an-albums__eyebrow {
+  margin: 0 0 2px;
+  color: var(--an-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.an-albums__intro h1 {
+  margin: 0;
+  font-size: clamp(1.8rem, 3vw, 2.4rem);
+  line-height: 1.05;
+}
+
+.an-albums__intro p.an-muted {
+  margin: 6px 0 0;
+}
+
 .an-albums__section {
   margin-bottom: 28px;
 }
 
 .an-albums__heading {
   margin: 0 0 12px;
-  font-size: 1.35rem;
+  font-size: 1.45rem;
 }
 
 .an-albums__grid {

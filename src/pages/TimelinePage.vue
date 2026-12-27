@@ -1,27 +1,33 @@
 <template>
-  <q-page class="an-gallery-page">
-    <div class="an-scope" role="tablist" aria-label="Library">
-      <button
-        type="button"
-        :class="{ 'is-on': scope === 'mine' }"
-        @click="setScope('mine')"
-      >
-        My photos
-      </button>
-      <button
-        type="button"
-        :class="{ 'is-on': scope === 'shared' }"
-        @click="setScope('shared')"
-      >
-        Shared with me
-      </button>
-      <button
-        type="button"
-        :class="{ 'is-on': scope === 'all' }"
-        @click="setScope('all')"
-      >
-        All
-      </button>
+  <q-page class="an-gallery-page an-library-page">
+    <div class="an-library-page__toolbar an-shell-width">
+      <div>
+        <p class="an-library-page__eyebrow">Library</p>
+        <h1 class="an-display">{{ libraryTitle }}</h1>
+      </div>
+      <div class="an-pill-scope" role="tablist" aria-label="Library scope">
+        <button
+          type="button"
+          :class="{ 'is-on': scope === 'mine' }"
+          @click="setScope('mine')"
+        >
+          Mine
+        </button>
+        <button
+          type="button"
+          :class="{ 'is-on': scope === 'shared' }"
+          @click="setScope('shared')"
+        >
+          Shared
+        </button>
+        <button
+          type="button"
+          :class="{ 'is-on': scope === 'all' }"
+          @click="setScope('all')"
+        >
+          All
+        </button>
+      </div>
     </div>
     <PhotoLibrary
       :photos="visibleItems"
@@ -88,16 +94,24 @@ const visibleItems = computed(() => {
   return items.value
 })
 
-const emptyTitle = computed(() =>
-  scope.value === 'shared'
-    ? 'Nothing has been shared with you yet'
-    : 'No photos in this library yet'
+const libraryTitle = computed(() =>
+  route.query.view === 'favorites' ? 'Favorites' : 'Your photos'
 )
-const emptyBody = computed(() =>
-  scope.value === 'shared'
-    ? 'When a family member shares a photo with you, it will appear here.'
-    : 'Photos in this library will appear here, grouped by year.'
-)
+
+const emptyTitle = computed(() => {
+  if (route.query.view === 'favorites') return 'No favorites yet'
+  if (scope.value === 'shared') return 'Nothing has been shared with you yet'
+  return 'No photos in this library yet'
+})
+const emptyBody = computed(() => {
+  if (route.query.view === 'favorites') {
+    return 'Tap the heart on a photo to keep it here for quick return visits.'
+  }
+  if (scope.value === 'shared') {
+    return 'When a family member shares a photo with you, it will appear here.'
+  }
+  return 'Upload a few photos to start building the family archive.'
+})
 
 function setScope(next) {
   scope.value = next
@@ -195,35 +209,33 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.an-scope {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  gap: 2px;
-  margin: 0 16px 8px;
-  padding: 2px;
-  border-radius: 8px;
-  background: var(--an-fill);
+.an-library-page__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 16px 14px;
 }
 
-.an-scope button {
-  min-height: 28px;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
+.an-library-page__eyebrow {
+  margin: 0 0 2px;
+  color: var(--an-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 
-.an-scope button.is-on {
-  background: var(--an-paper);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+.an-library-page__toolbar h1 {
+  margin: 0;
+  font-size: clamp(1.8rem, 3vw, 2.4rem);
+  line-height: 1.05;
 }
 
-@media (min-width: 820px) {
-  .an-scope {
-    display: none;
+@media (min-width: 900px) {
+  .an-library-page__toolbar {
+    padding: 8px 28px 18px;
   }
 }
 </style>

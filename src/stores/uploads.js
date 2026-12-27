@@ -16,6 +16,7 @@ function makeId(file) {
 export const useUploadStore = defineStore('uploads', {
   state: () => ({
     sheetOpen: false,
+    pickRequestId: 0,
     items: [],
     fields: {
       albumId: '',
@@ -60,6 +61,10 @@ export const useUploadStore = defineStore('uploads', {
   actions: {
     openSheet() {
       this.sheetOpen = true
+    },
+
+    requestPick() {
+      this.pickRequestId += 1
     },
 
     closeSheet() {
