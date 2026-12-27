@@ -445,7 +445,11 @@ function saveDate(draft) {
 
 function onCancel() {
   if (uploads.running) uploads.cancel()
-  uploads.closeSheet()
+  if (uploads.summary.created.length || uploads.summary.duplicate.length) {
+    uploads.bumpLibrary()
+  }
+  // Dismiss clears the batch so Cancel does not leave a stale overlay.
+  uploads.clearFinished()
 }
 
 function onNavAction() {
@@ -454,10 +458,13 @@ function onNavAction() {
 }
 
 function goLogin() {
-  router.push({ name: 'login', query: { redirect: '/timeline' } })
+  router.push({ name: 'login', query: { redirect: '/' } })
 }
 
 function finish() {
+  if (uploads.summary.created.length || uploads.summary.duplicate.length) {
+    uploads.bumpLibrary()
+  }
   uploads.clearFinished()
 }
 </script>

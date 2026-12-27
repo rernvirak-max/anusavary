@@ -231,7 +231,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import BottomTray from '@/components/BottomTray.vue'
 import DateStrip from '@/components/DateStrip.vue'
@@ -253,7 +253,7 @@ import {
   photoDayKey,
   shiftMonthKey
 } from '@/utils/dateStrip'
-import { photoId, photoThumb } from '@/utils/photos'
+import { photoId, photoProcessing, photoThumb } from '@/utils/photos'
 
 const auth = useAuthStore()
 const gallery = useGalleryStore()
@@ -268,6 +268,7 @@ const yearCount = ref(0)
 const monthKey = ref(monthKeyFromDate(new Date()))
 const selectedDay = ref('')
 const trayRaised = ref(true)
+let pollTimer = 0
 
 const greeting = computed(() => {
   const hour = new Date().getHours()
@@ -336,8 +337,8 @@ function pickOrUpload() {
   uploads.requestPick()
 }
 
-async function reload() {
-  loading.value = true
+async function reload(quiet = false) {
+  if (!quiet) loading.value = true
   error.value = ''
   try {
     const [mine, shared, albums, summary] = await Promise.all([
@@ -368,14 +369,35 @@ async function reload() {
       monthKey.value = key.slice(0, 7)
     }
   } catch (err) {
-    photos.value = []
+    if (!quiet) photos.value = []
     error.value = apiErrorMessage(err, 'Home could not be loaded.')
   } finally {
     loading.value = false
   }
 }
 
-onMounted(reload)
+watch(
+  () => uploads.libraryEpoch,
+  (value, previous) => {
+    if (value && value !== previous) reload(true)
+  }
+)
+
+function pollProcessing() {
+  const waiting = photos.value.some(photo =>
+    ['pending', 'processing'].includes(photoProcessing(photo))
+  )
+  if (waiting) reload(true)
+}
+
+onMounted(() => {
+  reload()
+  pollTimer = window.setInterval(pollProcessing, 8000)
+})
+
+onUnmounted(() => {
+  window.clearInterval(pollTimer)
+})
 </script>
 
 <style scoped>

@@ -49,7 +49,7 @@
           unelevated
           no-caps
           label="Upload photos"
-          @click="uploads.openSheet()"
+          @click="uploads.requestPick()"
         />
       </template>
     </PhotoLibrary>
@@ -195,6 +195,13 @@ watch(
   value => {
     const next = ['mine', 'shared', 'all'].includes(value) ? value : 'mine'
     if (scope.value !== next) scope.value = next
+  }
+)
+
+watch(
+  () => uploads.libraryEpoch,
+  (value, previous) => {
+    if (value && value !== previous) reload(true)
   }
 )
 

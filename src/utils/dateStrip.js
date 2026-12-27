@@ -128,6 +128,14 @@ export function featuredMemory(photos) {
       count: 1
     }
   }
+  if (photos[0]) {
+    return {
+      title: 'Latest upload',
+      subtitle: 'From your archive',
+      photo: photos[0],
+      count: 1
+    }
+  }
   return null
 }
 
