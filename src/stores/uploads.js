@@ -16,6 +16,8 @@ function makeId(file) {
 export const useUploadStore = defineStore('uploads', {
   state: () => ({
     sheetOpen: false,
+    pickRequestId: 0,
+    libraryEpoch: 0,
     items: [],
     fields: {
       albumId: '',
@@ -60,6 +62,10 @@ export const useUploadStore = defineStore('uploads', {
   actions: {
     openSheet() {
       this.sheetOpen = true
+    },
+
+    requestPick() {
+      this.pickRequestId += 1
     },
 
     closeSheet() {
@@ -151,9 +157,18 @@ export const useUploadStore = defineStore('uploads', {
       )
       if (!stillBusy && !this.authPaused) {
         this.running = false
-        this.summaryOpen = this.items.length > 0
+        if (this.summary.created.length || this.summary.duplicate.length) {
+          this.bumpLibrary()
+        }
+        // Cancel/dismiss clears items and must not reopen the overlay.
+        if (this.cancelled || this.items.length === 0) return
+        this.summaryOpen = true
         this.sheetOpen = true
       }
+    },
+
+    bumpLibrary() {
+      this.libraryEpoch += 1
     },
 
     async uploadOne(item) {
@@ -211,6 +226,7 @@ export const useUploadStore = defineStore('uploads', {
 
     cancel() {
       this.cancelled = true
+      this.sheetOpen = false
       for (const item of this.items) {
         if (item.phase === 'uploading') item.abort?.abort()
         if (item.phase === 'queued' || item.phase === 'selected') {
@@ -235,7 +251,9 @@ export const useUploadStore = defineStore('uploads', {
       this.summaryOpen = false
       this.sheetOpen = false
       this.running = false
+      this.cancelled = false
       this.authPaused = false
+      this.batchError = ''
       this.batchId = ''
       this.fields = {
         albumId: '',

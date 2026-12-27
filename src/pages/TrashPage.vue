@@ -179,7 +179,7 @@ onMounted(load)
 
 .an-trash h1 {
   margin: 0;
-  font-size: 2rem;
+  font-size: clamp(1.8rem, 3vw, 2.4rem);
 }
 
 .an-trash__empty,
@@ -191,6 +191,7 @@ onMounted(load)
   background: transparent;
   color: inherit;
   font: inherit;
+  font-weight: 600;
 }
 
 .an-trash__list {
@@ -203,8 +204,12 @@ onMounted(load)
   display: grid;
   grid-template-columns: 64px 1fr;
   gap: 12px;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--an-line);
+  margin-bottom: 10px;
+  padding: 12px;
+  border-radius: 20px;
+  background: var(--an-glass-strong);
+  box-shadow: var(--an-shadow-soft);
+  backdrop-filter: var(--an-blur);
 }
 
 .an-trash__list img,
@@ -252,8 +257,9 @@ onMounted(load)
 .an-confirm__panel {
   width: 100%;
   padding: 20px 16px calc(16px + var(--an-safe-bottom));
-  border-radius: 24px 24px 0 0;
-  background: var(--an-surface);
+  border-radius: 28px 28px 0 0;
+  background: var(--an-glass-strong);
+  backdrop-filter: var(--an-blur);
 }
 
 .an-confirm__actions {

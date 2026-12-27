@@ -1,18 +1,24 @@
 <template>
   <q-page class="an-gallery-page an-search">
-    <form class="an-search__form" @submit.prevent="runSearch">
+    <div class="an-search__intro an-shell-width">
+      <p class="an-search__eyebrow">Find</p>
+      <h1 class="an-display">Search</h1>
+      <p class="an-muted">Captions, years, albums, and library scope.</p>
+    </div>
+
+    <form class="an-search__form an-shell-width" @submit.prevent="runSearch">
       <label class="an-search__field">
         <q-icon name="search" size="18px" />
         <input
           v-model="query"
           type="search"
-          placeholder="Search"
+          placeholder="Search captions and names"
           enterkeyhint="search"
         />
       </label>
     </form>
 
-    <div class="an-group">
+    <div class="an-group an-shell-width an-search__filters">
       <button type="button" class="an-group__row" @click="yearSheet = 'from'">
         <span>From year</span>
         <span class="an-search__value">{{ fromYear || 'Any' }}</span>
@@ -27,7 +33,11 @@
       </button>
     </div>
 
-    <div class="an-search__scope" role="tablist" aria-label="Library">
+    <div
+      class="an-pill-scope an-search__scope an-shell-width"
+      role="tablist"
+      aria-label="Library"
+    >
       <button
         type="button"
         :class="{ 'is-on': scope === 'all' }"
@@ -40,7 +50,7 @@
         :class="{ 'is-on': scope === 'mine' }"
         @click="scope = 'mine'"
       >
-        My photos
+        Mine
       </button>
       <button
         type="button"
@@ -343,22 +353,55 @@ function clearFilters() {
 <style scoped>
 .an-search {
   padding: 0 0 calc(var(--an-tabbar) + 72px);
-  background: var(--an-grouped);
+}
+
+.an-search__intro,
+.an-search__form,
+.an-search__filters,
+.an-search__scope {
+  padding-left: 16px;
+  padding-right: 16px;
+}
+
+.an-search__intro {
+  padding-top: 8px;
+  padding-bottom: 12px;
+}
+
+.an-search__eyebrow {
+  margin: 0 0 2px;
+  color: var(--an-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.an-search__intro h1 {
+  margin: 0;
+  font-size: clamp(1.8rem, 3vw, 2.4rem);
+  line-height: 1.05;
+}
+
+.an-search__intro p {
+  margin: 6px 0 0;
 }
 
 .an-search__form {
-  padding: 4px 16px 8px;
+  margin-bottom: 12px;
 }
 
 .an-search__field {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 36px;
-  padding: 0 10px;
-  border-radius: 10px;
-  background: var(--an-fill);
+  min-height: 48px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--an-glass-strong);
   color: var(--an-muted);
+  box-shadow: var(--an-shadow-soft);
+  backdrop-filter: var(--an-blur);
 }
 
 .an-search__field input {
@@ -367,7 +410,7 @@ function clearFilters() {
   background: transparent;
   color: var(--an-ink);
   font: inherit;
-  font-size: 17px;
+  font-size: 1rem;
   outline: none;
 }
 
@@ -376,28 +419,11 @@ function clearFilters() {
 }
 
 .an-search__scope {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  gap: 2px;
-  margin: 8px 16px 12px;
-  padding: 2px;
-  border-radius: 9px;
-  background: var(--an-fill);
+  margin: 8px 0 12px;
 }
 
-.an-search__scope button {
-  min-height: 32px;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.an-search__scope button.is-on {
-  background: var(--an-paper);
+.an-search__filters {
+  margin: 0 auto 4px;
 }
 
 .an-search__suggest {
@@ -406,7 +432,8 @@ function clearFilters() {
 
 .an-search__suggest h2 {
   margin: 16px 16px 8px;
-  font-size: 20px;
+  font-family: var(--an-font-display);
+  font-size: 1.25rem;
 }
 
 .an-search__suggest p {
@@ -427,8 +454,9 @@ function clearFilters() {
   width: 100%;
   max-height: 70vh;
   overflow: hidden;
-  border-radius: 12px 12px 0 0;
-  background: var(--an-grouped);
+  border-radius: 28px 28px 0 0;
+  background: var(--an-glass-strong);
+  backdrop-filter: var(--an-blur);
 }
 
 .an-picker__handle {
@@ -450,8 +478,9 @@ function clearFilters() {
   min-height: 44px;
   border: 0;
   background: transparent;
-  color: var(--an-blue);
+  color: var(--an-ink);
   font: inherit;
+  font-weight: 600;
 }
 
 .an-picker header button:last-child {
@@ -462,7 +491,7 @@ function clearFilters() {
   max-height: 240px;
   overflow: auto;
   margin: 0 16px 16px;
-  border-radius: 12px;
+  border-radius: 18px;
   background: var(--an-row);
   scroll-snap-type: y mandatory;
 }
@@ -480,7 +509,7 @@ function clearFilters() {
 }
 
 .an-picker__wheel button.is-on {
-  color: var(--an-blue);
+  color: var(--an-ink);
   font-weight: 700;
 }
 
@@ -488,7 +517,15 @@ function clearFilters() {
   margin-bottom: calc(16px + var(--an-safe-bottom));
 }
 
-@media (min-width: 820px) {
+@media (min-width: 900px) {
+  .an-search__intro,
+  .an-search__form,
+  .an-search__filters,
+  .an-search__scope {
+    padding-left: 28px;
+    padding-right: 28px;
+  }
+
   .an-picker {
     align-items: center;
     padding: 24px;
@@ -496,7 +533,7 @@ function clearFilters() {
 
   .an-picker__panel {
     width: min(420px, 100%);
-    border-radius: 12px;
+    border-radius: 28px;
   }
 
   .an-picker__handle {

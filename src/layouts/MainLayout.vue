@@ -1,155 +1,69 @@
 <template>
-  <q-layout view="lHh Lpr lFf" class="an-shell">
+  <q-layout view="hHh lpR fFf" class="an-shell">
     <q-header
       v-if="!gallery.viewerOpen"
       class="an-topbar"
-      :class="{
-        'an-topbar--compact': collapsed && !isDesktop,
-        'an-topbar--desktop': isDesktop
-      }"
+      :class="{ 'an-topbar--compact': collapsed }"
     >
-      <template v-if="isDesktop">
-        <div class="an-desktop-bar">
-          <form class="an-desktop-search" @submit.prevent="goSearch">
-            <q-icon name="search" />
-            <input
-              v-model="searchQuery"
-              type="search"
-              placeholder="Search photos"
-            />
-          </form>
-          <div class="an-desktop-actions">
-            <button
-              v-if="auth.canUpload"
-              type="button"
-              class="an-icon-btn"
-              aria-label="Upload photos"
-              @click="pickPhotos"
-            >
-              <q-icon name="add" size="22px" />
-            </button>
-            <button
-              type="button"
-              class="an-icon-btn"
-              aria-label="Open settings"
-              @click="profileOpen = true"
-            >
-              •••
-            </button>
-            <button
-              v-if="canSelect"
-              type="button"
-              class="an-select-pill"
-              @click="toggleSelect"
-            >
-              {{ gallery.selecting ? 'Cancel' : 'Select' }}
-            </button>
-          </div>
+      <div class="an-topbar__inner an-shell-width">
+        <div class="an-topbar__brand">
+          <strong class="an-display">Anusavary</strong>
+          <span class="an-muted">{{ title }}</span>
         </div>
-      </template>
-      <template v-else>
-        <div class="an-topbar__row">
-          <div class="an-topbar__left">
-            <button
-              v-if="isTablet"
-              type="button"
-              class="an-icon-btn"
-              aria-label="Toggle sidebar"
-              @click="tabletRailOpen = !tabletRailOpen"
-            >
-              <q-icon name="menu" />
-            </button>
-            <button
-              v-if="auth.canUpload"
-              type="button"
-              class="an-icon-btn"
-              aria-label="Upload photos"
-              @click="pickPhotos"
-            >
-              <q-icon name="add" size="22px" />
-            </button>
-          </div>
-          <strong v-if="collapsed" class="an-topbar__compact-title">{{
-            title
-          }}</strong>
-          <div class="an-topbar__actions">
-            <button
-              type="button"
-              class="an-icon-btn"
-              aria-label="Open settings"
-              @click="profileOpen = true"
-            >
-              •••
-            </button>
-            <button
-              v-if="canSelect"
-              type="button"
-              class="an-select-pill"
-              @click="toggleSelect"
-            >
-              {{ gallery.selecting ? 'Cancel' : 'Select' }}
-            </button>
-          </div>
-        </div>
-        <h1 v-if="!collapsed" class="an-topbar__title">{{ title }}</h1>
-      </template>
-    </q-header>
 
-    <q-drawer
-      v-if="showRail && !gallery.viewerOpen"
-      :model-value="true"
-      :breakpoint="0"
-      :width="railWidth"
-      class="an-rail"
-      :class="{ 'an-rail--wide': isDesktop || tabletRailOpen }"
-      bordered
-    >
-      <div class="an-rail__brand">
-        {{ isDesktop || tabletRailOpen ? 'Anusavary' : 'A' }}
+        <PillNav :items="navItems" />
+
+        <div class="an-topbar__actions">
+          <button
+            v-if="auth.canUpload"
+            type="button"
+            class="an-icon-btn"
+            aria-label="Upload photos"
+            @click="pickPhotos"
+          >
+            <q-icon name="add" size="20px" />
+          </button>
+          <button
+            v-if="canSelect"
+            type="button"
+            class="an-select-pill"
+            @click="toggleSelect"
+          >
+            {{ gallery.selecting ? 'Cancel' : 'Select' }}
+          </button>
+          <button
+            type="button"
+            class="an-avatar-btn"
+            :aria-label="`Account menu for ${auth.user?.name || 'you'}`"
+            @click="profileOpen = true"
+          >
+            {{ initials }}
+          </button>
+        </div>
       </div>
-      <nav class="an-rail__nav" aria-label="Primary">
-        <router-link
-          v-for="item in railItems"
-          :key="item.to"
-          :to="item.to"
-          class="an-rail__item"
-          :class="{ 'is-active': railActive(item) }"
-        >
-          <q-icon :name="item.icon" size="22px" />
-          <span>{{ item.label }}</span>
-        </router-link>
-      </nav>
-      <div v-if="isDesktop || tabletRailOpen" class="an-rail__foot">
-        <p class="an-muted"
-          >Storage usage will appear here when the archive API reports it.</p
-        >
-        <button type="button" class="an-rail__user" @click="profileOpen = true">
-          <span>
-            <strong>{{ auth.user?.name }}</strong>
-            <small>{{ auth.roleLabel }}</small>
-          </span>
-        </button>
-      </div>
-    </q-drawer>
+    </q-header>
 
     <q-page-container>
       <router-view />
     </q-page-container>
 
     <q-footer
-      v-if="isPhone && !gallery.viewerOpen && !gallery.selecting"
-      class="an-tabbar"
+      v-if="
+        isPhone && !gallery.viewerOpen && !gallery.selecting && !hideMobileDock
+      "
+      class="an-mobile-dock"
     >
-      <nav class="an-tabbar__nav" aria-label="Primary">
+      <nav class="an-mobile-dock__nav" aria-label="Primary">
         <router-link
-          v-for="tab in tabItems"
+          v-for="tab in mobileTabs"
           :key="tab.to"
           :to="tab.to"
-          class="an-tabbar__item"
+          class="an-mobile-dock__item"
+          :class="{ 'is-active': mobileActive(tab) }"
         >
           <q-icon
-            :name="route.path.startsWith(tab.to) ? tab.icon : tab.outline"
-            size="24px"
+            :name="mobileActive(tab) ? tab.icon : tab.outline"
+            size="22px"
           />
           <span>{{ tab.label }}</span>
         </router-link>
@@ -179,9 +93,10 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
+import PillNav from '@/components/PillNav.vue'
 import ProfileSheet from '@/components/ProfileSheet.vue'
 import UploadProgressPill from '@/components/UploadProgressPill.vue'
 import UploadSheet from '@/components/UploadSheet.vue'
@@ -193,7 +108,6 @@ import { useUploadStore } from '@/stores/uploads'
 
 const $q = useQuasar()
 const route = useRoute()
-const router = useRouter()
 const auth = useAuthStore()
 const gallery = useGalleryStore()
 const drop = useDropStore()
@@ -203,24 +117,27 @@ const fileAccept = computed(() => acceptFromLimits(uploads.limits))
 
 const collapsed = ref(false)
 const profileOpen = ref(false)
-const tabletRailOpen = ref(false)
-const searchQuery = ref('')
 let dragDepth = 0
 
 const width = computed(() => $q.screen.width)
-const isPhone = computed(() => width.value < 820)
-const isTablet = computed(() => width.value >= 820 && width.value < 1024)
-const isDesktop = computed(() => width.value >= 1024)
-const showRail = computed(() => !isPhone.value)
+const isPhone = computed(() => width.value < 900)
+const hideMobileDock = computed(() => route.name === 'home')
 const canSelect = computed(() =>
   ['timeline', 'shared', 'search', 'album-detail'].includes(route.name)
 )
-const railWidth = computed(() => {
-  if (isDesktop.value) return 248
-  return tabletRailOpen.value ? 220 : 84
+
+const initials = computed(() => {
+  const name = auth.user?.name || auth.user?.email || 'A'
+  return name
+    .split(' ')
+    .map(part => part[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase()
 })
 
 const title = computed(() => {
+  if (route.name === 'home') return 'Home'
   if (route.name === 'albums' || route.name === 'album-detail') return 'Albums'
   if (route.name === 'shared') return 'Shared'
   if (route.query.scope === 'shared') return 'Shared'
@@ -232,63 +149,87 @@ const title = computed(() => {
   return 'Library'
 })
 
-const tabItems = computed(() => [
+const navItems = computed(() => [
+  {
+    to: '/',
+    name: 'home',
+    label: 'Home',
+    match: 'exact',
+    active: r => r.name === 'home'
+  },
   {
     to: '/timeline',
-    label: 'Photos',
+    name: 'timeline',
+    label: 'Library',
+    active: r =>
+      r.name === 'timeline' ||
+      r.name === 'photo-detail' ||
+      r.query.view === 'favorites'
+  },
+  {
+    to: '/albums',
+    name: 'albums',
+    label: 'Albums',
+    active: r => r.name === 'albums' || r.name === 'album-detail'
+  },
+  {
+    to: '/shared',
+    name: 'shared',
+    label: 'Shared',
+    active: r => r.name === 'shared' || r.query.scope === 'shared'
+  },
+  {
+    to: '/search',
+    name: 'search',
+    label: 'Search',
+    active: r => r.name === 'search'
+  }
+])
+
+const mobileTabs = computed(() => [
+  { to: '/', label: 'Home', icon: 'home', outline: 'o_home', name: 'home' },
+  {
+    to: '/timeline',
+    label: 'Library',
     icon: 'photo_library',
-    outline: 'o_photo_library'
+    outline: 'o_photo_library',
+    name: 'timeline'
   },
   {
     to: '/albums',
     label: 'Albums',
     icon: 'photo_album',
-    outline: 'o_photo_album'
+    outline: 'o_photo_album',
+    name: 'albums'
   },
-  { to: '/shared', label: 'Shared', icon: 'group', outline: 'o_group' },
-  { to: '/search', label: 'Search', icon: 'search', outline: 'o_search' }
+  {
+    to: '/search',
+    label: 'Search',
+    icon: 'search',
+    outline: 'o_search',
+    name: 'search'
+  }
 ])
 
-const railItems = computed(() => [
-  { to: '/timeline', label: 'My photos', icon: 'o_photo_library' },
-  { to: '/search', label: 'Search', icon: 'o_search' },
-  { to: '/albums', label: 'Albums', icon: 'o_photo_album' },
-  { to: '/shared', label: 'Shared', icon: 'o_group' },
-  { to: '/timeline?view=favorites', label: 'Favorites', icon: 'o_favorite' },
-  { to: '/trash', label: 'Trash', icon: 'o_delete' }
-])
+function mobileActive(tab) {
+  if (tab.name === 'home') return route.name === 'home'
+  if (tab.name === 'timeline') {
+    return route.name === 'timeline' || route.name === 'photo-detail'
+  }
+  if (tab.name === 'albums') {
+    return route.name === 'albums' || route.name === 'album-detail'
+  }
+  if (tab.name === 'search') return route.name === 'search'
+  return route.path === tab.to
+}
 
 function onScroll() {
   collapsed.value = (window.scrollY || 0) > 28
 }
 
-function goSearch() {
-  router.push({ name: 'search', query: { q: searchQuery.value } })
-}
-
 function toggleSelect() {
   if (gallery.selecting) gallery.clearSelect()
   else gallery.enterSelect()
-}
-
-function railActive(item) {
-  if (item.label === 'Favorites') {
-    return route.path === '/timeline' && route.query.view === 'favorites'
-  }
-  if (item.label === 'My photos') {
-    return (
-      route.path === '/timeline' &&
-      route.query.view !== 'favorites' &&
-      route.query.scope !== 'shared' &&
-      route.query.scope !== 'all'
-    )
-  }
-  if (item.label === 'Shared') {
-    return route.path === '/shared' || route.query.scope === 'shared'
-  }
-  if (item.label === 'Search') return route.path === '/search'
-  if (item.label === 'Albums') return route.path.startsWith('/albums')
-  return route.path === item.to
 }
 
 function onDragEnter(event) {
@@ -325,6 +266,13 @@ function onDrop(event) {
   uploads.addFiles(event.dataTransfer.files)
 }
 
+watch(
+  () => uploads.pickRequestId,
+  (value, previous) => {
+    if (value && value !== previous) pickPhotos()
+  }
+)
+
 onMounted(() => {
   if (auth.canUpload) uploads.loadLimits().catch(() => {})
   const pending = drop.take()
@@ -347,207 +295,107 @@ onUnmounted(() => {
 
 <style scoped>
 .an-topbar {
-  padding: var(--an-safe-top) 12px 6px;
+  padding: calc(10px + var(--an-safe-top)) 12px 10px;
+  background: transparent !important;
 }
 
-.an-topbar--desktop {
-  padding: 8px 16px;
-}
-
-.an-desktop-bar {
+.an-topbar__inner {
   display: grid;
-  grid-template-columns: minmax(280px, 560px) auto;
+  grid-template-columns: minmax(120px, 1fr) auto minmax(120px, 1fr);
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  min-height: 44px;
+  gap: 12px;
 }
 
-.an-desktop-search {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 36px;
-  padding: 0 12px;
-  border-radius: 10px;
-  background: var(--an-fill);
-  color: var(--an-muted);
+.an-topbar__brand {
+  display: grid;
+  gap: 0;
+  min-width: 0;
 }
 
-.an-desktop-search input {
-  flex: 1;
-  border: 0;
-  background: transparent;
-  color: var(--an-ink);
-  font: inherit;
-  outline: none;
+.an-topbar__brand strong {
+  font-size: 1.15rem;
+  line-height: 1.1;
 }
 
-.an-desktop-actions,
-.an-topbar__left,
+.an-topbar__brand span {
+  font-size: 0.78rem;
+}
+
 .an-topbar__actions {
   display: flex;
   align-items: center;
-  gap: 8px;
-}
-
-.an-topbar__row {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  min-height: 44px;
-}
-
-.an-topbar__actions {
   justify-content: flex-end;
+  gap: 8px;
 }
 
-.an-topbar__compact-title {
-  font-size: 17px;
-  font-weight: 600;
-}
-
-.an-topbar__title {
-  margin: 2px 4px 4px;
-  font-size: 34px;
-  font-weight: 700;
-  line-height: 1.05;
-  letter-spacing: -0.03em;
-}
-
-.an-text-btn {
-  min-height: 44px;
-  padding: 0 4px;
-  border: 0;
-  background: transparent;
-  color: var(--an-blue);
-  font: inherit;
-  font-size: 17px;
-}
-
-.an-icon-btn {
+.an-icon-btn,
+.an-avatar-btn {
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
-  min-height: 32px;
+  width: 40px;
+  height: 40px;
   border: 0;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--an-fill) 88%, transparent);
-  color: var(--an-blue);
-  backdrop-filter: blur(16px);
+  background: var(--an-glass-strong);
+  color: var(--an-ink);
+  box-shadow: var(--an-shadow-soft);
+  backdrop-filter: var(--an-blur);
+  font: inherit;
+  font-weight: 700;
+  font-size: 0.78rem;
 }
 
 .an-select-pill {
-  min-height: 32px;
-  padding: 0 12px;
+  min-height: 36px;
+  padding: 0 14px;
   border: 0;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--an-fill) 88%, transparent);
+  border-radius: var(--an-radius-pill);
+  background: var(--an-glass-strong);
   color: var(--an-ink);
   font: inherit;
-  font-size: 15px;
+  font-size: 0.92rem;
   font-weight: 600;
-  backdrop-filter: blur(16px);
+  box-shadow: var(--an-shadow-soft);
+  backdrop-filter: var(--an-blur);
 }
 
-.an-rail {
-  background: var(--an-grouped);
+.an-mobile-dock {
+  padding: 8px 12px calc(8px + var(--an-safe-bottom));
+  background: transparent !important;
 }
 
-.an-rail__brand {
-  padding: 20px 18px 8px;
-  font-size: 22px;
-  font-weight: 700;
-}
-
-.an-rail:not(.an-rail--wide) .an-rail__brand {
-  text-align: center;
-  padding: 20px 0 8px;
-}
-
-.an-rail__nav {
-  display: grid;
-  gap: 2px;
-  padding: 8px;
-}
-
-.an-rail__item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 44px;
-  padding: 0 12px;
-  border-radius: 10px;
-  color: var(--an-ink);
-  text-decoration: none;
-}
-
-.an-rail:not(.an-rail--wide) .an-rail__item {
-  justify-content: center;
-  padding: 0;
-}
-
-.an-rail:not(.an-rail--wide) .an-rail__item span {
-  display: none;
-}
-
-.an-rail__item.is-active {
-  background: color-mix(in srgb, var(--an-blue) 14%, transparent);
-  color: var(--an-blue);
-}
-
-.an-rail__foot {
-  margin-top: auto;
-  padding: 16px;
-}
-
-.an-rail__foot p {
-  margin: 0 0 12px;
-  font-size: 0.8rem;
-  line-height: 1.4;
-}
-
-.an-rail__user {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  text-align: left;
-}
-
-.an-rail__user small {
-  display: block;
-  color: var(--an-muted);
-}
-
-.an-tabbar {
-  padding-bottom: var(--an-safe-bottom);
-  border-top: 0.5px solid var(--an-line);
-}
-
-.an-tabbar__nav {
+.an-mobile-dock__nav {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  min-height: 49px;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 24px;
+  background: var(--an-glass-strong);
+  box-shadow: var(--an-shadow);
+  backdrop-filter: var(--an-blur);
 }
 
-.an-tabbar__item {
+.an-mobile-dock__item {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 1px;
-  min-height: 49px;
+  gap: 2px;
+  min-height: 52px;
+  border-radius: 18px;
   color: var(--an-muted);
-  font-size: 10px;
+  font-size: 0.68rem;
+  font-weight: 600;
   text-decoration: none;
 }
 
-.an-tabbar__item.router-link-active {
-  color: var(--an-blue);
+.an-mobile-dock__item.is-active {
+  color: var(--an-ink);
+  background: rgba(17, 17, 17, 0.06);
+}
+
+body.body--dark .an-mobile-dock__item.is-active {
+  background: rgba(255, 255, 255, 0.08);
 }
 
 .an-drop-overlay {
@@ -563,9 +411,11 @@ onUnmounted(() => {
 .an-drop-overlay__card {
   width: min(420px, calc(100% - 32px));
   padding: 28px 20px;
-  border-radius: 14px;
-  background: var(--an-surface);
+  border-radius: var(--an-radius);
+  background: var(--an-glass-strong);
+  backdrop-filter: var(--an-blur);
   text-align: center;
+  box-shadow: var(--an-shadow);
 }
 
 .an-drop-overlay__card h2 {
@@ -575,5 +425,25 @@ onUnmounted(() => {
 
 .an-file-input {
   display: none;
+}
+
+@media (max-width: 899px) {
+  .an-topbar__inner {
+    grid-template-columns: 1fr auto;
+  }
+
+  .an-topbar__inner :deep(.an-pill-nav) {
+    display: none;
+  }
+
+  .an-topbar__brand span {
+    display: none;
+  }
+}
+
+@media (min-width: 900px) {
+  .an-mobile-dock {
+    display: none;
+  }
 }
 </style>

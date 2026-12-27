@@ -40,7 +40,11 @@ const routes = [
     component: () => import('@/layouts/MainLayout.vue'),
     meta: { requiresAuth: true },
     children: [
-      { path: '', redirect: { name: 'timeline' } },
+      {
+        path: '',
+        name: 'home',
+        component: () => import('@/pages/HomePage.vue')
+      },
       {
         path: 'timeline',
         name: 'timeline',

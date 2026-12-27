@@ -21,22 +21,14 @@
         <ThemeToggle />
       </div>
       <p class="an-muted an-sheet__filter-label">Library</p>
+      <button type="button" class="an-sheet__row" @click="go('/')">
+        Home
+      </button>
       <button type="button" class="an-sheet__row" @click="go('/timeline')">
-        My photos
+        Library
       </button>
-      <button
-        type="button"
-        class="an-sheet__row"
-        @click="go('/timeline?scope=shared')"
-      >
+      <button type="button" class="an-sheet__row" @click="go('/shared')">
         Shared with me
-      </button>
-      <button
-        type="button"
-        class="an-sheet__row"
-        @click="go('/timeline?scope=all')"
-      >
-        All photos
       </button>
       <button type="button" class="an-sheet__row" @click="go('/trash')">
         <q-icon name="delete" /> Trash
@@ -105,9 +97,10 @@ async function signOut() {
 .an-sheet__panel {
   width: 100%;
   padding: 10px 18px calc(20px + var(--an-safe-bottom));
-  border-radius: 12px 12px 0 0;
-  background: var(--an-grouped);
+  border-radius: 28px 28px 0 0;
+  background: var(--an-glass-strong);
   box-shadow: var(--an-shadow);
+  backdrop-filter: var(--an-blur);
 }
 
 .an-sheet__handle {
@@ -130,7 +123,7 @@ async function signOut() {
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: var(--an-blue);
+  background: #111;
   color: white;
   font-weight: 700;
 }

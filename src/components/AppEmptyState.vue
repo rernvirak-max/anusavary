@@ -1,35 +1,9 @@
 <template>
   <section class="an-empty">
     <div class="an-empty__art" aria-hidden="true">
-      <svg viewBox="0 0 160 120" fill="none">
-        <rect
-          x="18"
-          y="28"
-          width="124"
-          height="74"
-          rx="16"
-          stroke="currentColor"
-          stroke-width="2.4"
-        />
-        <circle
-          cx="52"
-          cy="54"
-          r="8"
-          stroke="currentColor"
-          stroke-width="2.4"
-        />
-        <path
-          d="M30 90 L62 62 L84 80 L104 58 L130 90"
-          stroke="currentColor"
-          stroke-width="2.4"
-          stroke-linejoin="round"
-        />
-        <path
-          d="M118 22 h18 a8 8 0 0 1 8 8 v10"
-          stroke="currentColor"
-          stroke-width="2.4"
-        />
-      </svg>
+      <span class="an-icon-circle">
+        <q-icon :name="icon" size="22px" />
+      </span>
     </div>
     <h2 class="an-display an-empty__title">{{ title }}</h2>
     <p class="an-muted an-empty__body">{{ body }}</p>
@@ -49,19 +23,25 @@ defineProps({
 
 <style scoped>
 .an-empty {
-  padding: 36px 24px 48px;
+  padding: 48px 24px;
   text-align: center;
+  border-radius: var(--an-radius);
+  background: var(--an-glass);
+  box-shadow: var(--an-shadow-soft);
+  backdrop-filter: var(--an-blur);
+  margin: 12px 16px;
+  animation: an-fade-up 0.4s ease both;
 }
 
 .an-empty__art {
-  width: 148px;
-  margin: 0 auto 8px;
-  color: var(--an-brass);
+  display: flex;
+  justify-content: center;
+  margin-bottom: 12px;
 }
 
-.an-empty__art svg {
-  width: 100%;
-  height: auto;
+.an-empty__art .an-icon-circle {
+  width: 56px;
+  height: 56px;
 }
 
 .an-empty__title {
@@ -78,7 +58,14 @@ defineProps({
 .an-empty__actions {
   display: flex;
   justify-content: center;
+  flex-wrap: wrap;
   gap: 8px;
   margin-top: 18px;
+}
+
+@media (min-width: 900px) {
+  .an-empty {
+    margin: 12px 28px;
+  }
 }
 </style>

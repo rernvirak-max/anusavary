@@ -32,7 +32,7 @@ export default defineBoot(async ({ router }) => {
 
     if (to.meta.guest) {
       if (auth.isAuthenticated && to.name !== 'invite-accept') {
-        return { name: auth.needsPrivacyNotice ? 'privacy' : 'timeline' }
+        return { name: auth.needsPrivacyNotice ? 'privacy' : 'home' }
       }
       return true
     }
@@ -49,15 +49,15 @@ export default defineBoot(async ({ router }) => {
     }
 
     if (!auth.needsPrivacyNotice && to.name === 'privacy') {
-      return { name: 'timeline' }
+      return { name: 'home' }
     }
 
     if (to.meta.requiresAdmin && !auth.isAdmin) {
-      return { name: 'timeline' }
+      return { name: 'home' }
     }
 
     if (to.meta.requiresUpload && !auth.canUpload) {
-      return { name: 'timeline' }
+      return { name: 'home' }
     }
 
     return true
