@@ -249,6 +249,27 @@ body.body--dark {
   }
 }
 
+@keyframes an-bounce {
+  0% {
+    transform: scale(0.7);
+  }
+  60% {
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.an-tap {
+  transition: transform 0.12s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.an-tap:active {
+  transform: scale(0.97);
+}
+
 .an-animate-in {
   animation: an-fade-up 0.45s ease both;
 }

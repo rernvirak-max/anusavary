@@ -32,6 +32,7 @@
     <PhotoLibrary
       :photos="visibleItems"
       :loading="loading"
+      :loading-more="loadingMore"
       :error="error"
       :empty-title="emptyTitle"
       :empty-body="emptyBody"

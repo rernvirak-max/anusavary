@@ -97,6 +97,7 @@
       :show-date-headers="items.length > 6"
       :photos="items"
       :loading="loading"
+      :loading-more="loadingMore"
       :error="error"
       empty-title="Nothing matched"
       empty-body="No photos you can see matched these filters."

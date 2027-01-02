@@ -5,7 +5,7 @@ import { defineConfig } from '#q-app'
 
 export default defineConfig(() => {
   return {
-    boot: ['axios', 'auth', 'theme'],
+    boot: ['axios', 'auth', 'theme', 'pwa'],
 
     css: ['app.scss'],
 

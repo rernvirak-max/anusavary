@@ -20,6 +20,8 @@ export const useGalleryStore = defineStore('gallery', {
     selectedIds: [],
     viewerOpen: false,
     viewerIndex: 0,
+    viewerOrigin: null,
+    viewerContext: null,
     favorites: readJson(FAVORITES_KEY, []),
     recentSearches: readJson(RECENTS_KEY, [])
   }),
@@ -56,15 +58,19 @@ export const useGalleryStore = defineStore('gallery', {
       return String(photo?.uuid || photo?.id || '')
     },
 
-    openViewer(photo) {
+    openViewer(photo, origin = null, context = null) {
       const key = this.photoKey(photo)
       const index = this.photos.findIndex(item => this.photoKey(item) === key)
       this.viewerIndex = index >= 0 ? index : 0
+      this.viewerOrigin = origin
+      this.viewerContext = context
       this.viewerOpen = true
     },
 
     closeViewer() {
       this.viewerOpen = false
+      this.viewerOrigin = null
+      this.viewerContext = null
     },
 
     stepViewer(delta) {

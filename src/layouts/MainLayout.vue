@@ -1,5 +1,6 @@
 <template>
   <q-layout view="hHh lpR fFf" class="an-shell">
+    <OfflineBanner />
     <q-header
       v-if="!gallery.viewerOpen"
       class="an-topbar"
@@ -96,6 +97,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { useRoute } from 'vue-router'
+import OfflineBanner from '@/components/OfflineBanner.vue'
 import PillNav from '@/components/PillNav.vue'
 import ProfileSheet from '@/components/ProfileSheet.vue'
 import UploadProgressPill from '@/components/UploadProgressPill.vue'

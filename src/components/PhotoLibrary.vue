@@ -43,6 +43,22 @@
 
     <PhotoGridSkeleton v-if="loading" :columns="columns" />
     <AppEmptyState
+      v-else-if="!online"
+      icon="wifi_off"
+      title="You’re offline"
+      body="Reconnect to load photos from the archive. Cached pages may still open."
+    >
+      <template #actions>
+        <q-btn
+          color="primary"
+          unelevated
+          no-caps
+          label="Try again"
+          @click="$emit('refresh')"
+        />
+      </template>
+    </AppEmptyState>
+    <AppEmptyState
       v-else-if="error"
       icon="cloud_off"
       title="Photos could not be loaded"
@@ -99,7 +115,7 @@
           gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`
         }"
       >
-        <template v-for="group in groups" :key="group.key">
+        <template v-for="group in visibleGroups" :key="group.key">
           <h2
             v-if="showDateHeaders"
             class="an-library__header"
@@ -108,7 +124,7 @@
             {{ group.label }}
           </h2>
           <PhotoCell
-            v-for="photo in visiblePhotos(group.photos)"
+            v-for="photo in group.photos"
             :key="photoId(photo)"
             :src="photoThumb(photo)"
             :label="photo.caption || photo.original_name || 'Photo'"
@@ -123,11 +139,13 @@
             @open="event => onOpen(photo, event)"
             @check="event => onCheck(photo, event)"
             @longpress="gallery.startSelect(photo)"
+            @dragstart="beginDragSelect"
             @dragenter="onDragEnter(photo)"
             @retry="emit('retry', photo)"
           />
         </template>
       </div>
+      <p v-if="loadingMore" class="an-library__more">Loading more…</p>
       <p class="an-library__count">{{ librarySummaryLine(photos) }}</p>
 
       <aside
@@ -175,7 +193,9 @@
         <button v-if="auth.canUpload" type="button" @click="dateOpen = true">
           Set date
         </button>
-        <button type="button" @click="notifySoon('Add to album')">Album</button>
+        <button v-if="auth.canUpload" type="button" @click="albumOpen = true">
+          Album
+        </button>
         <button
           v-if="canShareSelection"
           type="button"
@@ -193,6 +213,7 @@
         <button
           v-if="canDeleteSelection"
           type="button"
+          class="an-selectbar__danger"
           @click="deleteSelection"
         >
           Delete
@@ -205,6 +226,12 @@
       :open="dateOpen"
       @close="dateOpen = false"
       @save="saveBulkDate"
+    />
+    <AlbumPickerSheet
+      :open="albumOpen"
+      :photo-ids="gallery.selectedIds"
+      @close="albumOpen = false"
+      @saved="onAlbumSaved"
     />
     <ShareSheet
       :open="shareOpen"
@@ -222,12 +249,14 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
+import AlbumPickerSheet from '@/components/AlbumPickerSheet.vue'
 import DatePickerSheet from '@/components/DatePickerSheet.vue'
 import ShareSheet from '@/components/ShareSheet.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import PhotoCell from '@/components/PhotoCell.vue'
 import PhotoGridSkeleton from '@/components/PhotoGridSkeleton.vue'
 import PhotoViewer from '@/components/PhotoViewer.vue'
+import { useOnline } from '@/composables/useOnline'
 import { apiBaseUrl, apiErrorMessage, ensureCsrf } from '@/services/api'
 import { bulkUpdatePhotos } from '@/services/photos'
 import { restorePhoto, trashPhoto } from '@/services/trash'
@@ -237,12 +266,12 @@ import {
   zipTooLargeMessage
 } from '@/services/downloads'
 import { dateOptimistic, datePayload } from '@/utils/photos'
+import { toast, toastError } from '@/utils/notify'
 import { useAuthStore } from '@/stores/auth'
 import { useGalleryStore } from '@/stores/gallery'
 import {
   columnsForDensity,
   groupPhotos,
-  isApproximateDate,
   librarySummaryLine,
   memoryCards,
   photoId,
@@ -254,6 +283,7 @@ import {
 const props = defineProps({
   photos: { type: Array, default: () => [] },
   loading: { type: Boolean, default: false },
+  loadingMore: { type: Boolean, default: false },
   error: { type: String, default: '' },
   emptyTitle: { type: String, default: 'No photos yet' },
   emptyBody: {
@@ -264,6 +294,7 @@ const props = defineProps({
   showMemories: { type: Boolean, default: false },
   showDensity: { type: Boolean, default: false },
   showDateHeaders: { type: Boolean, default: true },
+  viewerContext: { type: Object, default: null },
   summary: { type: Object, default: null }
 })
 
@@ -272,13 +303,15 @@ const emit = defineEmits(['refresh', 'load-more', 'retry'])
 const $q = useQuasar()
 const auth = useAuthStore()
 const gallery = useGalleryStore()
+const { online } = useOnline()
 const refreshing = ref(false)
 const pullDistance = ref(0)
 const scrubbing = ref(false)
 const scrubLabel = ref('')
-const renderLimit = ref(80)
+const renderLimit = ref(96)
 const dateOpen = ref(false)
 const shareOpen = ref(false)
+const albumOpen = ref(false)
 const bulkSummary = ref('')
 let touchStartY = 0
 let pinchStart = 0
@@ -339,6 +372,17 @@ const groups = computed(() => {
   })
 })
 const memories = computed(() => memoryCards(props.photos))
+const visibleGroups = computed(() => {
+  let remaining = renderLimit.value
+  const out = []
+  for (const group of groups.value) {
+    if (remaining <= 0) break
+    const photos = group.photos.slice(0, remaining)
+    remaining -= photos.length
+    out.push({ ...group, photos })
+  }
+  return out
+})
 let lastIndex = -1
 let dragSelecting = false
 
@@ -346,14 +390,10 @@ watch(
   () => props.photos,
   photos => {
     gallery.setPhotos(photos)
-    renderLimit.value = 80
+    renderLimit.value = 96
   },
   { immediate: true }
 )
-
-function visiblePhotos(list) {
-  return list.slice(0, renderLimit.value)
-}
 
 function photoIndex(photo) {
   return props.photos.findIndex(
@@ -375,6 +415,18 @@ function selectRange(photo) {
   }
 }
 
+function originFromEvent(event) {
+  const node = event?.currentTarget
+  if (!node?.getBoundingClientRect) return null
+  const rect = node.getBoundingClientRect()
+  return {
+    x: rect.left,
+    y: rect.top,
+    width: rect.width,
+    height: rect.height
+  }
+}
+
 function onOpen(photo, event) {
   if (event?.shiftKey) {
     selectRange(photo)
@@ -386,7 +438,7 @@ function onOpen(photo, event) {
     return
   }
   gallery.setPhotos(props.photos)
-  gallery.openViewer(photo)
+  gallery.openViewer(photo, originFromEvent(event), props.viewerContext)
 }
 
 function onCheck(photo, event) {
@@ -401,10 +453,8 @@ function onCheck(photo, event) {
 }
 
 function onDragEnter(photo) {
-  if (gallery.selecting || dragSelecting) {
-    gallery.selecting = true
-    gallery.selectId(gallery.photoKey(photo))
-  }
+  if (!dragSelecting || !gallery.selecting) return
+  gallery.selectId(gallery.photoKey(photo))
 }
 
 async function saveBulkDate(draft) {
@@ -456,46 +506,59 @@ function onShared({ photos }) {
   emit('refresh')
 }
 
+function onAlbumSaved() {
+  gallery.clearSelect()
+  emit('refresh')
+}
+
 async function deleteSelection() {
   const photos = [...selectedPhotos.value]
-  const ids = photos.map(photo => photoId(photo))
-  try {
-    await ensureCsrf()
-    for (const photo of photos) {
-      await trashPhoto(photo)
-    }
-    gallery.removePhotos(ids)
-    emit('refresh')
-    $q.notify({
-      message:
+  if (!photos.length) return
+  $q.dialog({
+    title:
+      photos.length === 1
+        ? 'Move this photo to Trash?'
+        : `Move ${photos.length} photos to Trash?`,
+    message: 'You can restore them from Trash within 30 days.',
+    cancel: { flat: true, label: 'Cancel', color: 'grey-7' },
+    ok: { unelevated: true, label: 'Move to Trash', color: 'negative' },
+    focus: 'cancel'
+  }).onOk(async () => {
+    const ids = photos.map(photo => photoId(photo))
+    try {
+      await ensureCsrf()
+      for (const photo of photos) {
+        await trashPhoto(photo)
+      }
+      gallery.removePhotos(ids)
+      emit('refresh')
+      toast(
         photos.length === 1
           ? 'Moved to Trash'
           : `${photos.length} photos moved to Trash`,
-      color: 'dark',
-      actions: [
         {
-          label: 'Undo',
-          color: 'white',
-          handler: async () => {
-            await ensureCsrf()
-            for (const photo of photos) {
-              await restorePhoto(photo)
+          actions: [
+            {
+              label: 'Undo',
+              color: 'white',
+              handler: async () => {
+                await ensureCsrf()
+                for (const photo of photos) {
+                  await restorePhoto(photo)
+                }
+                emit('refresh')
+              }
             }
-            emit('refresh')
-          }
+          ]
         }
-      ]
-    })
-  } catch (error) {
-    $q.notify({
-      message: apiErrorMessage(
-        error,
-        'The photos could not be moved to Trash.'
-      ),
-      color: 'dark'
-    })
-    emit('refresh')
-  }
+      )
+    } catch (error) {
+      toastError(
+        apiErrorMessage(error, 'The photos could not be moved to Trash.')
+      )
+      emit('refresh')
+    }
+  })
 }
 
 async function downloadSelection() {
@@ -540,6 +603,7 @@ async function downloadSelection() {
         : `${apiBaseUrl}${current.download_url}`
       window.open(href, '_blank')
     }
+    gallery.clearSelect()
   } catch (error) {
     notice({
       message:
@@ -548,13 +612,6 @@ async function downloadSelection() {
       timeout: 4000
     })
   }
-}
-
-function notifySoon(action) {
-  $q.notify({
-    message: `${action} will use the archive API when that slice is wired.`,
-    color: 'dark'
-  })
 }
 
 function onTouchStart(event) {
@@ -642,22 +699,21 @@ function onScroll() {
   }
 }
 
-function onPointerDown() {
-  dragSelecting = true
-}
-
 function onPointerUp() {
   dragSelecting = false
 }
 
+function beginDragSelect() {
+  if (!gallery.selecting) return
+  dragSelecting = true
+}
+
 onMounted(() => {
   window.addEventListener('scroll', onScroll, { passive: true })
-  window.addEventListener('pointerdown', onPointerDown)
   window.addEventListener('pointerup', onPointerUp)
 })
 onUnmounted(() => {
   window.removeEventListener('scroll', onScroll)
-  window.removeEventListener('pointerdown', onPointerDown)
   window.removeEventListener('pointerup', onPointerUp)
 })
 </script>
@@ -830,11 +886,16 @@ onUnmounted(() => {
   text-shadow: 0 1px 8px rgba(0, 0, 0, 0.45);
 }
 
-.an-library__count {
+.an-library__count,
+.an-library__more {
   margin: 18px 16px 8px;
   color: var(--an-muted);
   font-size: 13px;
   text-align: center;
+}
+
+.an-library__more {
+  margin-bottom: 0;
 }
 
 .an-scrubber {
@@ -865,24 +926,32 @@ onUnmounted(() => {
   bottom: calc(10px + var(--an-safe-bottom));
   z-index: 3000;
   display: grid;
-  gap: 8px;
-  padding: 12px 14px;
+  gap: 4px;
+  padding: 10px 12px 12px;
   border-radius: 24px;
   background: var(--an-glass-strong);
   box-shadow: var(--an-shadow);
   backdrop-filter: var(--an-blur);
 }
 
-.an-selectbar__actions {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
-}
-
 .an-selectbar__top {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
+  min-height: 36px;
+  padding: 0 4px;
+}
+
+.an-selectbar__top strong {
+  font-size: 0.95rem;
+}
+
+.an-selectbar__actions {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 4px;
 }
 
 .an-selectbar button {
@@ -892,14 +961,15 @@ onUnmounted(() => {
   color: var(--an-ink);
   font: inherit;
   font-weight: 600;
+  font-size: 0.84rem;
 }
 
-.an-selectbar__actions button:last-child {
+.an-selectbar__close {
+  color: var(--an-muted);
+}
+
+.an-selectbar__actions button.an-selectbar__danger {
   color: var(--an-red);
-}
-
-.an-selectbar__actions {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
 .an-bulk-summary {
