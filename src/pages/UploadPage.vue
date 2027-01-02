@@ -2,7 +2,7 @@
   <q-page class="an-gallery-page">
     <AppEmptyState
       title="Choose photos to upload"
-      body="The upload sheet opens from the + button, the Upload button, or by dropping files on the window. JPEG, PNG, HEIC, TIFF and WebP, up to 50 MB each."
+      body="The upload sheet opens from the + button, Upload, or by dropping files. Photos and videos are supported; large files upload in chunks with pause, resume, and progress."
     >
       <template #actions>
         <q-btn

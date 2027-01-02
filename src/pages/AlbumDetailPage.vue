@@ -48,6 +48,9 @@
       :photos="photos"
       :loading="loading"
       :error="error"
+      :viewer-context="
+        album ? { albumId: album.id, albumName: album.name } : null
+      "
       empty-title="This album has no photos yet"
       empty-body="Photos added to the album will appear here in the same dense grid as the library."
       @refresh="load"

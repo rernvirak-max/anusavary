@@ -6,7 +6,8 @@
     :class="{
       'an-cell--selected': selected,
       'an-cell--selecting': selecting,
-      'an-cell--justified': justified
+      'an-cell--justified': justified,
+      'an-cell--loaded': loaded
     }"
     :style="cellStyle"
     :aria-label="label"
@@ -15,14 +16,23 @@
     @pointerdown="onPointerDown"
     @pointerup="onPointerUp"
     @pointerleave="onPointerUp"
+    @pointercancel="onPointerUp"
     @pointerenter="onPointerEnter"
   >
+    <span
+      v-if="src && visible"
+      class="an-cell__blur"
+      :style="blurStyle"
+      aria-hidden="true"
+    />
     <img
       v-if="src && visible && !placeholder"
       class="an-cell__image"
       :src="src"
       :alt="label"
       loading="lazy"
+      decoding="async"
+      @load="loaded = true"
     />
     <span v-else-if="placeholder" class="an-cell__pending">
       {{ placeholder }}
@@ -38,6 +48,7 @@
     <span v-else-if="!src" class="an-cell__pending">No preview yet</span>
     <span v-else class="an-skeleton an-cell__pending" />
     <span v-if="around" class="an-cell__around">around</span>
+    <span v-if="duration" class="an-cell__duration">{{ duration }}</span>
     <span
       class="an-cell__check"
       :class="{
@@ -53,7 +64,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 
 const props = defineProps({
   src: { type: String, default: '' },
@@ -65,12 +76,21 @@ const props = defineProps({
   heightPx: { type: Number, default: 0 },
   placeholder: { type: String, default: '' },
   canRetry: { type: Boolean, default: false },
-  around: { type: Boolean, default: false }
+  around: { type: Boolean, default: false },
+  duration: { type: String, default: '' }
 })
 
-const emit = defineEmits(['open', 'longpress', 'dragenter', 'check', 'retry'])
+const emit = defineEmits([
+  'open',
+  'longpress',
+  'dragenter',
+  'dragstart',
+  'check',
+  'retry'
+])
 
 const visible = ref(false)
+const loaded = ref(false)
 const root = ref(null)
 let pressTimer = 0
 let longPressed = false
@@ -84,6 +104,21 @@ const cellStyle = computed(() => {
   }
 })
 
+const blurStyle = computed(() =>
+  props.src
+    ? {
+        backgroundImage: `url("${props.src}")`
+      }
+    : undefined
+)
+
+watch(
+  () => props.src,
+  () => {
+    loaded.value = false
+  }
+)
+
 function onClick(event) {
   if (longPressed) {
     longPressed = false
@@ -96,8 +131,9 @@ function onCheck(event) {
   emit('check', event)
 }
 
-function onPointerDown() {
+function onPointerDown(event) {
   longPressed = false
+  if (props.selecting && event.button === 0) emit('dragstart')
   pressTimer = window.setTimeout(() => {
     longPressed = true
     emit('longpress')
@@ -117,7 +153,7 @@ onMounted(() => {
     entries => {
       if (entries.some(entry => entry.isIntersecting)) visible.value = true
     },
-    { rootMargin: '200px' }
+    { rootMargin: '240px' }
   )
   if (root.value) observer.observe(root.value)
   else visible.value = true
@@ -143,6 +179,7 @@ onUnmounted(() => {
   color: var(--an-muted);
   animation: an-fade-in 0.2s ease;
   transition: transform 0.12s ease;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .an-cell:active {
@@ -154,13 +191,40 @@ onUnmounted(() => {
   flex: 0 0 auto;
 }
 
+.an-cell__blur {
+  position: absolute;
+  inset: -8%;
+  background-size: cover;
+  background-position: center;
+  filter: blur(18px) saturate(1.05);
+  transform: scale(1.08);
+  opacity: 0.55;
+  transition: opacity 0.25s ease;
+}
+
+.an-cell--loaded .an-cell__blur {
+  opacity: 0;
+}
+
 .an-cell__image,
 .an-cell__pending {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform 0.2s ease;
+  transition:
+    transform 0.2s ease,
+    opacity 0.25s ease;
+}
+
+.an-cell__image {
+  position: relative;
+  z-index: 1;
+  opacity: 0;
+}
+
+.an-cell--loaded .an-cell__image {
+  opacity: 1;
 }
 
 .an-cell__pending {
@@ -182,10 +246,12 @@ onUnmounted(() => {
   font: inherit;
 }
 
-.an-cell__around {
+.an-cell__around,
+.an-cell__duration {
   position: absolute;
   left: 6px;
   bottom: 6px;
+  z-index: 2;
   padding: 1px 6px;
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.45);
@@ -194,10 +260,19 @@ onUnmounted(() => {
   font-weight: 600;
 }
 
+.an-cell__duration {
+  left: auto;
+  right: 6px;
+  bottom: auto;
+  top: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
 .an-cell__check {
   position: absolute;
   right: 6px;
   bottom: 6px;
+  z-index: 2;
   display: grid;
   place-items: center;
   width: 22px;
@@ -207,8 +282,10 @@ onUnmounted(() => {
   background: rgba(0, 0, 0, 0.18);
   color: white;
   opacity: 0;
+  transition: opacity 0.15s ease;
 }
 
+.an-cell:hover .an-cell__check,
 .an-cell--selecting .an-cell__check,
 .an-cell__check--on {
   opacity: 1;
@@ -221,10 +298,22 @@ onUnmounted(() => {
 
 .an-cell--selected .an-cell__image,
 .an-cell--selected .an-cell__pending {
-  transform: none;
+  transform: scale(0.92);
 }
 
 .an-cell--selected .an-cell__check {
   animation: an-bounce 0.28s ease;
+}
+
+@keyframes an-bounce {
+  0% {
+    transform: scale(0.7);
+  }
+  60% {
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+  }
 }
 </style>

@@ -22,6 +22,10 @@ export function photoWeb(photo) {
   return photo?.web_url || photo?.webUrl || photoThumb(photo)
 }
 
+export function photoStream(photo) {
+  return photo?.stream_url || photo?.streamUrl || photo?.original_url || ''
+}
+
 export function photoDate(photo) {
   if (photo?.date_precision === 'unknown') return ''
   return photo?.taken_start || photo?.takenStart || photo?.date || ''

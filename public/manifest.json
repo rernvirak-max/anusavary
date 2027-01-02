@@ -1,36 +1,58 @@
 {
+  "id": "/",
   "name": "Anusavary",
   "short_name": "Anusavary",
   "description": "Private family photo archive",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
+  "orientation": "any",
   "background_color": "#fd8c6d",
-  "theme_color": "#fd8c6d",
+  "theme_color": "#f5f5f7",
+  "lang": "en",
+  "categories": ["photo", "lifestyle"],
   "icons": [
     {
-      "src": "icons/icon-128x128.png?v=2",
+      "src": "icons/icon-128x128.png?v=3",
       "sizes": "128x128",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
     },
     {
-      "src": "icons/icon-192x192.png?v=2",
+      "src": "icons/icon-192x192.png?v=3",
       "sizes": "192x192",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
     },
     {
-      "src": "icons/icon-256x256.png?v=2",
+      "src": "icons/icon-256x256.png?v=3",
       "sizes": "256x256",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
     },
     {
-      "src": "icons/icon-384x384.png?v=2",
+      "src": "icons/icon-384x384.png?v=3",
       "sizes": "384x384",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
     },
     {
-      "src": "icons/icon-512x512.png?v=2",
+      "src": "icons/icon-512x512.png?v=3",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/maskable-icon-192x192.png?v=3",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icons/maskable-icon-512x512.png?v=3",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

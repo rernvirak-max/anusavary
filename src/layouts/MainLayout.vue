@@ -1,5 +1,6 @@
 <template>
   <q-layout view="hHh lpR fFf" class="an-shell">
+    <OfflineBanner />
     <q-header
       v-if="!gallery.viewerOpen"
       class="an-topbar"
@@ -73,8 +74,11 @@
     <div v-if="drop.active && auth.canUpload" class="an-drop-overlay">
       <div class="an-drop-overlay__card">
         <q-icon name="file_upload" size="42px" />
-        <h2>Drop photos to upload</h2>
-        <p>JPEG, PNG, HEIC, TIFF and WebP. New uploads stay Private.</p>
+        <h2>Drop photos or videos to upload</h2>
+        <p
+          >Photos and videos stay Private until you share them. Large files
+          upload in chunks.</p
+        >
       </div>
     </div>
 
@@ -96,6 +100,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { useRoute } from 'vue-router'
+import OfflineBanner from '@/components/OfflineBanner.vue'
 import PillNav from '@/components/PillNav.vue'
 import ProfileSheet from '@/components/ProfileSheet.vue'
 import UploadProgressPill from '@/components/UploadProgressPill.vue'
@@ -113,7 +118,9 @@ const gallery = useGalleryStore()
 const drop = useDropStore()
 const uploads = useUploadStore()
 const fileInput = ref(null)
-const fileAccept = computed(() => acceptFromLimits(uploads.limits))
+const fileAccept = computed(() =>
+  acceptFromLimits(uploads.limits, { chunked: Boolean(uploads.chunked) })
+)
 
 const collapsed = ref(false)
 const profileOpen = ref(false)
@@ -146,6 +153,7 @@ const title = computed(() => {
   if (route.name === 'trash') return 'Trash'
   if (route.name === 'family') return 'Family'
   if (route.query.view === 'favorites') return 'Favorites'
+  if (route.query.view === 'hidden') return 'Hidden'
   return 'Library'
 })
 
@@ -274,7 +282,10 @@ watch(
 )
 
 onMounted(() => {
-  if (auth.canUpload) uploads.loadLimits().catch(() => {})
+  if (auth.canUpload) {
+    uploads.loadLimits().catch(() => {})
+    uploads.restoreSessions?.().catch(() => {})
+  }
   const pending = drop.take()
   if (pending.length) uploads.addFiles(pending)
   window.addEventListener('scroll', onScroll, { passive: true })

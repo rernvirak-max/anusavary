@@ -77,7 +77,7 @@
                 type="button"
                 class="an-arrow-btn"
                 aria-label="Open featured memory"
-                @click="openPhoto(featured.photo)"
+                @click="event => openPhoto(featured.photo, event)"
               >
                 <q-icon name="north_east" size="16px" />
               </button>
@@ -162,7 +162,7 @@
               :key="photoId(photo)"
               type="button"
               class="an-home__thumb"
-              @click="openPhoto(photo)"
+              @click="event => openPhoto(photo, event)"
             >
               <img
                 v-if="photoThumb(photo)"
@@ -221,12 +221,7 @@
       </BottomTray>
     </div>
 
-    <PhotoViewer
-      v-if="gallery.viewerOpen"
-      :photo="gallery.viewerPhoto"
-      :photos="visiblePhotos"
-      @close="gallery.closeViewer()"
-    />
+    <PhotoViewer v-if="gallery.viewerOpen" />
   </q-page>
 </template>
 
@@ -328,9 +323,14 @@ function onSelectDay(day) {
   selectedDay.value = selectedDay.value === day.key ? '' : day.key
 }
 
-function openPhoto(photo) {
+function openPhoto(photo, event) {
+  const node = event?.currentTarget
+  const rect = node?.getBoundingClientRect?.()
+  const origin = rect
+    ? { x: rect.left, y: rect.top, width: rect.width, height: rect.height }
+    : null
   gallery.setPhotos(visiblePhotos.value)
-  gallery.openViewer(photo)
+  gallery.openViewer(photo, origin)
 }
 
 function pickOrUpload() {
