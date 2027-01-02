@@ -48,6 +48,7 @@
     <span v-else-if="!src" class="an-cell__pending">No preview yet</span>
     <span v-else class="an-skeleton an-cell__pending" />
     <span v-if="around" class="an-cell__around">around</span>
+    <span v-if="duration" class="an-cell__duration">{{ duration }}</span>
     <span
       class="an-cell__check"
       :class="{
@@ -75,7 +76,8 @@ const props = defineProps({
   heightPx: { type: Number, default: 0 },
   placeholder: { type: String, default: '' },
   canRetry: { type: Boolean, default: false },
-  around: { type: Boolean, default: false }
+  around: { type: Boolean, default: false },
+  duration: { type: String, default: '' }
 })
 
 const emit = defineEmits([
@@ -244,7 +246,8 @@ onUnmounted(() => {
   font: inherit;
 }
 
-.an-cell__around {
+.an-cell__around,
+.an-cell__duration {
   position: absolute;
   left: 6px;
   bottom: 6px;
@@ -255,6 +258,14 @@ onUnmounted(() => {
   color: white;
   font-size: 10px;
   font-weight: 600;
+}
+
+.an-cell__duration {
+  left: auto;
+  right: 6px;
+  bottom: auto;
+  top: 6px;
+  font-variant-numeric: tabular-nums;
 }
 
 .an-cell__check {

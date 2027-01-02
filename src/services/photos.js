@@ -16,10 +16,30 @@ export function normalizePhoto(raw) {
   if (!raw || typeof raw !== 'object') return null
   const id = photoRouteId(raw)
   const status = String(raw.processing_status || 'ready').toLowerCase()
+  const mime = String(raw.mime_type || raw.mimeType || '').toLowerCase()
+  const type =
+    raw.type ||
+    raw.media_type ||
+    (mime.startsWith('video/') ? 'video' : 'photo')
+  const albums = Array.isArray(raw.albums)
+    ? raw.albums
+        .map(album => ({
+          id: album?.id,
+          name: album?.name || album?.title || 'Album'
+        }))
+        .filter(album => album.id != null || album.name)
+    : []
   return {
     ...raw,
     id: raw.id ?? id,
     uuid: raw.uuid || id,
+    type,
+    mime_type: mime || raw.mime_type || '',
+    duration: Number(raw.duration) || 0,
+    stream_url:
+      raw.stream_url ||
+      raw.streamUrl ||
+      (type === 'video' && id ? variantUrl({ uuid: id }, 'stream') : ''),
     processing_status: status,
     thumb_url: raw.thumb_url || (id ? variantUrl({ uuid: id }, 'thumb') : ''),
     web_url: raw.web_url || (id ? variantUrl({ uuid: id }, 'web') : ''),
@@ -35,7 +55,10 @@ export function normalizePhoto(raw) {
       : Array.isArray(raw.user_ids)
         ? raw.user_ids
         : [],
-    hidden: Boolean(raw.hidden),
+    is_favorite: Boolean(raw.is_favorite ?? raw.favorited ?? raw.favorite),
+    is_hidden: Boolean(raw.is_hidden ?? raw.hidden),
+    hidden: Boolean(raw.is_hidden ?? raw.hidden),
+    albums,
     removed_by_admin: Boolean(raw.removed_by_admin)
   }
 }
@@ -59,7 +82,9 @@ export async function listPhotos({
   fromYear,
   toYear,
   album,
-  undated
+  undated,
+  favorites,
+  hidden
 } = {}) {
   const { data } = await api.get('/api/photos', {
     params: {
@@ -70,7 +95,9 @@ export async function listPhotos({
       from_year: fromYear || undefined,
       to_year: toYear || undefined,
       album: album || undefined,
-      undated: undated ? 1 : undefined
+      undated: undated ? 1 : undefined,
+      favorites: favorites ? 1 : undefined,
+      hidden: hidden ? 1 : undefined
     }
   })
   return normalizePhotoPage(data)
@@ -132,4 +159,51 @@ export async function bulkUpdatePhotos(ids, fields) {
     ...fields
   })
   return normalizeBulkResults(data)
+}
+
+export async function favoritePhoto(photo) {
+  const id = photoRouteId(photo)
+  const { data } = await api.post(`/api/photos/${id}/favorite`)
+  return normalizePhoto(unwrapRecord(data) || { ...photo, is_favorite: true })
+}
+
+export async function unfavoritePhoto(photo) {
+  const id = photoRouteId(photo)
+  const { data } = await api.delete(`/api/photos/${id}/favorite`)
+  return normalizePhoto(unwrapRecord(data) || { ...photo, is_favorite: false })
+}
+
+export async function hidePhotoMember(photo) {
+  const id = photoRouteId(photo)
+  const { data } = await api.post(`/api/photos/${id}/hide`)
+  return normalizePhoto(
+    unwrapRecord(data) || { ...photo, is_hidden: true, hidden: true }
+  )
+}
+
+export async function unhidePhotoMember(photo) {
+  const id = photoRouteId(photo)
+  const { data } = await api.delete(`/api/photos/${id}/hide`)
+  return normalizePhoto(
+    unwrapRecord(data) || { ...photo, is_hidden: false, hidden: false }
+  )
+}
+
+export async function bulkTrashPhotos(ids) {
+  const { data } = await api.post('/api/photos/bulk-trash', {
+    photo_ids: ids
+  })
+  const rows = Array.isArray(data?.results)
+    ? data.results
+    : Array.isArray(data?.data)
+      ? data.data
+      : []
+  return rows.map(row => ({
+    id: String(row.id || row.photo_id || row.uuid || ''),
+    ok: Boolean(row.ok ?? (row.status === 'ok' || row.status === 'trashed'))
+  }))
+}
+
+export function isMissingEndpoint(error) {
+  return error?.response?.status === 404
 }

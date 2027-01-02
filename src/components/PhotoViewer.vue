@@ -6,7 +6,8 @@
         'an-viewer--desktop': isDesktop,
         'an-viewer--info': infoOpen,
         'an-viewer--ready': ready,
-        'an-viewer--closing': closing
+        'an-viewer--closing': closing,
+        'an-viewer--video': videoMode
       }"
       :style="viewerStyle"
       role="dialog"
@@ -43,58 +44,71 @@
         }"
         @dblclick.prevent="toggleZoom"
       >
-        <img
-          v-if="thumbSrc && !webLoaded"
-          class="an-viewer__thumb"
-          :src="thumbSrc"
-          alt=""
-          aria-hidden="true"
-        />
-        <img
-          v-if="webSrc"
-          class="an-viewer__image"
-          :class="{ 'an-viewer__image--ready': webLoaded }"
-          :src="webSrc"
-          :alt="photo?.caption || photo?.original_name || 'Photo'"
-          draggable="false"
-          @load="webLoaded = true"
-        />
-        <p v-else class="an-viewer__missing">
-          The web-size image will appear here after processing.
-        </p>
+        <template v-if="videoMode">
+          <video
+            ref="videoEl"
+            class="an-viewer__video"
+            :src="streamSrc"
+            :poster="thumbSrc || undefined"
+            controls
+            playsinline
+            @click.stop
+            @loadeddata="webLoaded = true"
+          />
+        </template>
+        <template v-else>
+          <img
+            v-if="thumbSrc && !webLoaded"
+            class="an-viewer__thumb"
+            :src="thumbSrc"
+            alt=""
+            aria-hidden="true"
+          />
+          <img
+            v-if="webSrc"
+            class="an-viewer__image"
+            :class="{ 'an-viewer__image--ready': webLoaded }"
+            :src="webSrc"
+            :alt="photo?.caption || photo?.original_name || 'Photo'"
+            draggable="false"
+            @load="webLoaded = true"
+          />
+          <p v-else class="an-viewer__missing">
+            The web-size image will appear here after processing.
+          </p>
+        </template>
       </div>
 
       <div v-if="overlay" class="an-viewer__bar" @click.stop>
-        <button
-          v-if="canNativeShare || canShare"
-          type="button"
-          @click="onShare"
-        >
+        <button type="button" @click="onShare">
           <q-icon name="ios_share" />
           <span>Share</span>
         </button>
-        <button type="button" @click="gallery.toggleFavorite(photo)">
-          <q-icon
-            :name="gallery.isFavorite(photo) ? 'favorite' : 'favorite_border'"
-          />
+        <button
+          type="button"
+          class="an-viewer__heart"
+          :class="{ 'is-on': favorited, 'is-pulse': heartPulse }"
+          @click="onFavorite"
+        >
+          <q-icon :name="favorited ? 'favorite' : 'favorite_border'" />
           <span>Favorite</span>
         </button>
         <button type="button" @click="infoOpen = true">
           <q-icon name="info" />
           <span>Info</span>
         </button>
-        <a
+        <button
           v-if="auth.canDownload"
-          :href="originalHref"
-          target="_blank"
-          rel="noreferrer"
+          type="button"
+          :disabled="downloading"
+          @click="onDownload"
         >
           <q-icon name="download" />
-          <span>Download</span>
-        </a>
-        <button v-if="auth.canModerate" type="button" @click="hide">
-          <q-icon name="visibility_off" />
-          <span>Hide</span>
+          <span>{{ downloadLabel }}</span>
+        </button>
+        <button v-if="canHide" type="button" @click="onHide">
+          <q-icon :name="hiddenNow ? 'visibility' : 'visibility_off'" />
+          <span>{{ hiddenNow ? 'Unhide' : 'Hide' }}</span>
         </button>
         <button v-if="canDelete" type="button" @click="remove">
           <q-icon name="delete" />
@@ -111,11 +125,23 @@
         />
         <h2>Details</h2>
         <div class="an-viewer__group">
-          <p class="an-viewer__date">
-            <strong>Date</strong> {{ dateLabel }}
+          <p>
+            <strong>Date taken</strong> {{ dateLabel }}
             <span v-if="sourceLabel" class="an-viewer__badge">{{
               sourceLabel
             }}</span>
+          </p>
+          <p><strong>Type</strong> {{ typeLabel }}</p>
+          <p v-if="durationLabel"
+            ><strong>Duration</strong> {{ durationLabel }}</p
+          >
+          <p v-if="sizeLabel"><strong>Size</strong> {{ sizeLabel }}</p>
+          <p v-if="dimensionsLabel"
+            ><strong>Dimensions</strong> {{ dimensionsLabel }}</p
+          >
+          <p>
+            <strong>Albums</strong>
+            {{ albumLabel }}
           </p>
           <p>
             <strong>Visibility</strong>
@@ -124,24 +150,14 @@
             }}</span>
           </p>
           <p>
-            <strong>Album</strong>
-            {{ albumLabel }}
-          </p>
-          <p>
             <strong>Place</strong>
             {{ photo?.place?.name || photo?.place_name || 'No place yet' }}
           </p>
           <p><strong>People</strong> {{ peopleLabel }}</p>
           <p>
-            <strong>Uploader</strong>
-            {{ photo?.uploader_name || photo?.owner_name || 'Unknown' }}
-          </p>
-          <p>
             <strong>Original</strong>
             {{ photo?.original_name || 'File name will appear here' }}
             <span v-if="photo?.mime_type"> · {{ photo.mime_type }}</span>
-            <span v-if="sizeLabel"> · {{ sizeLabel }}</span>
-            <span v-if="dimensionsLabel"> · {{ dimensionsLabel }}</span>
           </p>
         </div>
         <button
@@ -210,14 +226,10 @@ import ShareSheet from '@/components/ShareSheet.vue'
 import { apiBaseUrl, apiErrorMessage, ensureCsrf } from '@/services/api'
 import { updatePhoto } from '@/services/photos'
 import { visibilityLabel } from '@/services/sharing'
-import {
-  adminTrashPhoto,
-  hidePhoto,
-  restorePhoto,
-  trashPhoto
-} from '@/services/trash'
+import { adminTrashPhoto, restorePhoto, trashPhoto } from '@/services/trash'
 import { useAuthStore } from '@/stores/auth'
 import { useGalleryStore } from '@/stores/gallery'
+import { formatDuration, isVideo } from '@/utils/media'
 import { formatBytes, toast, toastError } from '@/utils/notify'
 import {
   dateOptimistic,
@@ -248,15 +260,26 @@ const closing = ref(false)
 const webLoaded = ref(false)
 const dismissScale = ref(1)
 const dismissOpacity = ref(1)
+const downloading = ref(false)
+const downloadProgress = ref(0)
+const videoEl = ref(null)
 let startX = 0
 let startY = 0
 let pinchStart = 0
 let moved = false
 let closeTimer = 0
+let ignoreSwipe = false
 
 const photo = computed(() => gallery.viewerPhoto)
+const videoMode = computed(() => isVideo(photo.value))
 const webSrc = computed(() => photoWeb(photo.value))
 const thumbSrc = computed(() => photoThumb(photo.value))
+const streamSrc = computed(
+  () =>
+    photo.value?.stream_url ||
+    photo.value?.original_url ||
+    `${apiBaseUrl}/api/photos/${photoId(photo.value)}/original`
+)
 const dateLabel = computed(() => photoDateLabel(photo.value || {}))
 const sourceLabel = computed(() => dateSourceLabel(photo.value || {}))
 const sizeLabel = computed(() => formatBytes(photo.value?.size_bytes))
@@ -265,6 +288,11 @@ const dimensionsLabel = computed(() => {
   const height = Number(photo.value?.height)
   if (!width || !height) return ''
   return `${width}×${height}`
+})
+const durationLabel = computed(() => formatDuration(photo.value?.duration))
+const typeLabel = computed(() => {
+  if (videoMode.value) return photo.value?.mime_type || 'Video'
+  return photo.value?.mime_type || 'Photo'
 })
 const albumLabel = computed(() => {
   const fromContext = gallery.viewerContext?.albumName
@@ -276,17 +304,20 @@ const albumLabel = computed(() => {
       .filter(Boolean)
       .join(', ')
   }
-  return 'Not listed on this photo yet'
+  return 'Not in an album yet'
 })
+const favorited = computed(() => gallery.isFavorite(photo.value))
+const heartPulse = computed(
+  () => gallery.heartPulseId === gallery.photoKey(photo.value)
+)
+const hiddenNow = computed(() => gallery.isHidden(photo.value))
 const canEdit = computed(() => {
   if (!auth.canUpload || !photo.value) return false
   if (auth.isAdmin) return true
   return String(photo.value.owner_id) === String(auth.user?.id)
 })
 const canShare = computed(() => canEdit.value && auth.canShare)
-const canNativeShare = computed(
-  () => typeof navigator !== 'undefined' && Boolean(navigator.share)
-)
+const canHide = computed(() => canEdit.value || auth.canModerate)
 const canDelete = computed(
   () => (canEdit.value && auth.canDelete) || auth.canModerate
 )
@@ -296,12 +327,12 @@ const peopleLabel = computed(() => {
     return 'No people tagged yet'
   return people.map(person => person.name).join(', ')
 })
-const originalHref = computed(
-  () => `${apiBaseUrl}/api/photos/${photoId(photo.value)}/original?download=1`
+const downloadLabel = computed(() =>
+  downloading.value ? `${downloadProgress.value}%` : 'Download'
 )
 const viewerStyle = computed(() => {
-  const style = webSrc.value
-    ? { '--an-bleed': `url("${webSrc.value}")` }
+  const style = thumbSrc.value
+    ? { '--an-bleed': `url("${thumbSrc.value}")` }
     : { '--an-bleed': 'none' }
   const origin = gallery.viewerOrigin
   if (origin?.width) {
@@ -324,6 +355,7 @@ function resetGestures() {
   pinchStart = 0
   moved = false
   webLoaded.value = false
+  ignoreSwipe = false
 }
 
 watch(
@@ -410,7 +442,7 @@ async function saveEdit() {
     })
     editing.value = false
   } catch {
-    // The previous caption and story are restored above.
+    // Restored above.
   }
 }
 
@@ -433,11 +465,12 @@ async function saveDate(draft) {
 }
 
 function toggleOverlay() {
-  if (infoOpen.value || moved) return
+  if (infoOpen.value || moved || videoMode.value) return
   overlay.value = !overlay.value
 }
 
 function toggleZoom(event) {
+  if (videoMode.value) return
   if (scale.value > 1) {
     scale.value = 1
     dragX.value = 0
@@ -459,47 +492,143 @@ function onShared({ photos }) {
   }
 }
 
+async function onFavorite() {
+  try {
+    await gallery.toggleFavorite(photo.value)
+  } catch (error) {
+    toastError(apiErrorMessage(error, 'Favorite could not be updated.'))
+  }
+}
+
 async function onShare() {
-  if (canNativeShare.value && webSrc.value) {
-    try {
-      const response = await fetch(webSrc.value, { credentials: 'include' })
-      const blob = await response.blob()
-      const file = new File(
-        [blob],
-        photo.value?.original_name || 'anusavary-photo.jpg',
-        { type: blob.type || 'image/jpeg' }
-      )
-      if (navigator.canShare?.({ files: [file] })) {
-        await navigator.share({
-          files: [file],
-          title: photo.value?.caption || 'Anusavary photo'
-        })
-        return
+  const current = photo.value
+  if (!current) return
+  const shareUrl = `${window.location.origin}/photos/${photoId(current)}`
+  const title = current.caption || current.original_name || 'Anusavary media'
+  try {
+    if (navigator.share) {
+      const source = videoMode.value ? streamSrc.value : webSrc.value
+      if (source) {
+        try {
+          const response = await fetch(source, { credentials: 'include' })
+          const blob = await response.blob()
+          const file = new File(
+            [blob],
+            current.original_name ||
+              (videoMode.value ? 'video.mp4' : 'photo.jpg'),
+            {
+              type: blob.type || current.mime_type || 'application/octet-stream'
+            }
+          )
+          if (navigator.canShare?.({ files: [file] })) {
+            await navigator.share({ files: [file], title })
+            return
+          }
+        } catch {
+          // Fall through to URL share / copy.
+        }
       }
-      await navigator.share({
-        title: photo.value?.caption || 'Anusavary photo',
-        text: dateLabel.value,
-        url: window.location.href
-      })
+      await navigator.share({ title, text: dateLabel.value, url: shareUrl })
       return
-    } catch (error) {
-      if (error?.name === 'AbortError') return
+    }
+  } catch (error) {
+    if (error?.name === 'AbortError') return
+  }
+
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(shareUrl)
+      toast('Link copied')
+      return
+    } catch {
+      // Fall through.
     }
   }
   if (canShare.value) shareOpen.value = true
   else toast('Sharing is not available on this device.')
 }
 
-async function hide() {
+async function onDownload() {
+  const current = photo.value
+  if (!current || downloading.value) return
+  downloading.value = true
+  downloadProgress.value = 0
+  try {
+    const href = `${apiBaseUrl}/api/photos/${photoId(current)}/original?download=1`
+    const response = await fetch(href, { credentials: 'include' })
+    if (!response.ok) throw new Error('Download failed')
+    const total = Number(response.headers.get('content-length') || 0)
+    if (!response.body || !total) {
+      const blob = await response.blob()
+      triggerBlobDownload(blob, current.original_name || 'download')
+      toast('Download ready')
+      return
+    }
+    const reader = response.body.getReader()
+    const chunks = []
+    let received = 0
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      chunks.push(value)
+      received += value.length
+      downloadProgress.value = Math.round((received / total) * 100)
+    }
+    const blob = new Blob(chunks, {
+      type: current.mime_type || 'application/octet-stream'
+    })
+    triggerBlobDownload(blob, current.original_name || 'download')
+    toast('Download ready')
+  } catch (error) {
+    toastError(
+      apiErrorMessage(error, 'The original file could not be downloaded.')
+    )
+  } finally {
+    downloading.value = false
+    downloadProgress.value = 0
+  }
+}
+
+function triggerBlobDownload(blob, name) {
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = name
+  link.rel = 'noreferrer'
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+async function onHide() {
   const current = photo.value
   if (!current) return
   try {
     await ensureCsrf()
-    const hidden = await hidePhoto(current)
-    if (hidden) gallery.replacePhoto(hidden)
-    toast('Photo hidden.')
+    if (hiddenNow.value) {
+      await gallery.unhidePhoto(current)
+      toast('Shown in library again')
+    } else {
+      await gallery.hidePhoto(current)
+      toast('Hidden from library', {
+        actions: [
+          {
+            label: 'View Hidden',
+            color: 'white',
+            handler: () => {
+              window.location.assign('/timeline?view=hidden')
+            }
+          }
+        ]
+      })
+      if (!gallery.photos.length) requestClose()
+      else if (gallery.viewerIndex >= gallery.photos.length) {
+        gallery.viewerIndex = Math.max(0, gallery.photos.length - 1)
+      }
+    }
   } catch (error) {
-    toastError(apiErrorMessage(error, 'The photo could not be hidden.'))
+    toastError(apiErrorMessage(error, 'Visibility could not be updated.'))
   }
 }
 
@@ -548,6 +677,7 @@ async function remove() {
 
 function onTouchStart(event) {
   moved = false
+  ignoreSwipe = videoMode.value && event.target?.closest?.('video')
   if (event.touches.length === 2) {
     pinchStart = pinchDistance(event)
     return
@@ -557,6 +687,7 @@ function onTouchStart(event) {
 }
 
 function onTouchMove(event) {
+  if (ignoreSwipe) return
   if (event.touches.length === 2 && pinchStart) {
     event.preventDefault()
     const next = pinchDistance(event)
@@ -587,6 +718,11 @@ function onTouchMove(event) {
 }
 
 function onTouchEnd() {
+  if (ignoreSwipe) {
+    ignoreSwipe = false
+    pinchStart = 0
+    return
+  }
   if (scale.value > 1) {
     pinchStart = 0
     return
@@ -608,6 +744,7 @@ function onTouchEnd() {
 }
 
 function onWheel(event) {
+  if (videoMode.value) return
   const next = scale.value + (event.deltaY < 0 ? 0.15 : -0.15)
   scale.value = Math.min(4, Math.max(1, next))
   if (scale.value === 1) {
@@ -681,7 +818,6 @@ function pinchDistance(event) {
 }
 
 .an-viewer__bar button,
-.an-viewer__bar a,
 .an-viewer__top button {
   display: grid;
   justify-items: center;
@@ -693,6 +829,14 @@ function pinchDistance(event) {
   color: #fff;
   text-decoration: none;
   font-size: 0.7rem;
+}
+
+.an-viewer__heart.is-on {
+  color: #ff6b81;
+}
+
+.an-viewer__heart.is-pulse {
+  animation: an-bounce 0.42s ease;
 }
 
 .an-viewer__stage {
@@ -709,7 +853,8 @@ function pinchDistance(event) {
 }
 
 .an-viewer__image,
-.an-viewer__thumb {
+.an-viewer__thumb,
+.an-viewer__video {
   width: auto;
   height: auto;
   max-width: 100%;
@@ -717,6 +862,11 @@ function pinchDistance(event) {
   object-fit: contain;
   user-select: none;
   -webkit-user-drag: none;
+}
+
+.an-viewer__video {
+  width: min(100%, 1200px);
+  background: #000;
 }
 
 .an-viewer__thumb {

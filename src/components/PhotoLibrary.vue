@@ -132,6 +132,7 @@
               Boolean(photo.date_approximate) ||
               photo.date_precision === 'circa'
             "
+            :duration="durationFor(photo)"
             :selecting="gallery.selecting"
             :selected="gallery.isSelected(photo)"
             :placeholder="placeholderFor(photo)"
@@ -258,8 +259,17 @@ import PhotoGridSkeleton from '@/components/PhotoGridSkeleton.vue'
 import PhotoViewer from '@/components/PhotoViewer.vue'
 import { useOnline } from '@/composables/useOnline'
 import { apiBaseUrl, apiErrorMessage, ensureCsrf } from '@/services/api'
-import { bulkUpdatePhotos } from '@/services/photos'
-import { restorePhoto, trashPhoto } from '@/services/trash'
+import {
+  bulkTrashPhotos,
+  bulkUpdatePhotos,
+  isMissingEndpoint
+} from '@/services/photos'
+import {
+  bulkTrashPhotosFallback,
+  restorePhoto,
+  trashPhoto
+} from '@/services/trash'
+import { formatDuration, isVideo } from '@/utils/media'
 import {
   getZipDownload,
   startZipDownload,
@@ -527,10 +537,15 @@ async function deleteSelection() {
     const ids = photos.map(photo => photoId(photo))
     try {
       await ensureCsrf()
-      for (const photo of photos) {
-        await trashPhoto(photo)
+      try {
+        const results = await bulkTrashPhotos(ids)
+        const okIds = results.filter(row => row.ok).map(row => row.id)
+        gallery.removePhotos(okIds.length ? okIds : ids)
+      } catch (error) {
+        if (!isMissingEndpoint(error)) throw error
+        await bulkTrashPhotosFallback(photos)
+        gallery.removePhotos(ids)
       }
-      gallery.removePhotos(ids)
       emit('refresh')
       toast(
         photos.length === 1
@@ -559,6 +574,11 @@ async function deleteSelection() {
       emit('refresh')
     }
   })
+}
+
+function durationFor(photo) {
+  if (!isVideo(photo)) return ''
+  return formatDuration(photo.duration)
 }
 
 async function downloadSelection() {

@@ -206,6 +206,13 @@ const utilityRows = computed(() => [
     open: () => router.push({ name: 'timeline', query: { view: 'favorites' } })
   },
   {
+    id: 'hidden',
+    icon: 'visibility_off',
+    label: 'Hidden',
+    count: photos.value.filter(photo => gallery.isHidden(photo)).length,
+    open: () => router.push({ name: 'timeline', query: { view: 'hidden' } })
+  },
+  {
     id: 'recent',
     icon: 'schedule',
     label: 'Recently added',

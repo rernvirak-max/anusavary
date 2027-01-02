@@ -29,8 +29,18 @@
       <div class="an-upload__body">
         <p v-if="!uploads.summaryOpen" class="an-upload__private">
           <q-icon name="lock" size="14px" />
-          Private by default. Only you can see these photos until you share
-          them.
+          Private by default. Photos and videos stay private until you share
+          them. Large files upload in chunks with pause and resume.
+        </p>
+        <p
+          v-if="uploads.running || uploads.speedLabel"
+          class="an-upload__stats"
+        >
+          {{ uploads.overallProgress }}%
+          <template v-if="uploads.speedLabel">
+            · {{ uploads.speedLabel }}
+          </template>
+          <template v-if="uploads.etaLabel"> · {{ uploads.etaLabel }}</template>
         </p>
 
         <p v-if="rejectNote" class="an-upload__reject" role="alert">{{
@@ -103,7 +113,7 @@
                 @click="onBadgeTap(item)"
               >
                 <span
-                  v-if="item.phase === 'uploading'"
+                  v-if="item.phase === 'uploading' || item.phase === 'paused'"
                   class="an-upload__ring"
                   :style="{ '--p': item.progress }"
                 />
@@ -114,6 +124,16 @@
                 />
                 <span v-else>{{ badgeFor(item).text }}</span>
               </button>
+              <div v-if="itemControls(item).length" class="an-upload__controls">
+                <button
+                  v-for="action in itemControls(item)"
+                  :key="action.id"
+                  type="button"
+                  @click="action.run()"
+                >
+                  {{ action.label }}
+                </button>
+              </div>
               <p v-if="openReasonId === item.id" class="an-upload__reason">
                 {{ item.message || 'Upload failed.' }}
               </p>
@@ -322,7 +342,9 @@ const canStart = computed(
   () =>
     !uploads.running &&
     !uploads.authPaused &&
-    uploads.items.some(item => item.phase === 'selected')
+    uploads.items.some(item =>
+      ['selected', 'paused', 'failed', 'cancelled'].includes(item.phase)
+    )
 )
 
 const hasRetry = computed(() =>
@@ -399,6 +421,13 @@ function badgeFor(item) {
   if (item.phase === 'uploading') {
     return { tone: 'progress', text: '', label: `Uploading ${item.progress}%` }
   }
+  if (item.phase === 'paused') {
+    return {
+      tone: 'progress',
+      text: `${item.progress || 0}%`,
+      label: item.message || 'Paused'
+    }
+  }
   if (item.phase === 'created') {
     return { tone: 'done', text: '', label: 'Added' }
   }
@@ -411,8 +440,33 @@ function badgeFor(item) {
   return null
 }
 
+function itemControls(item) {
+  if (item.phase === 'uploading') {
+    return [
+      { id: 'pause', label: 'Pause', run: () => uploads.pauseItem(item) },
+      { id: 'cancel', label: 'Cancel', run: () => uploads.cancelItem(item) }
+    ]
+  }
+  if (item.phase === 'paused') {
+    return [
+      { id: 'resume', label: 'Resume', run: () => uploads.resumeItem(item) },
+      { id: 'cancel', label: 'Cancel', run: () => uploads.cancelItem(item) }
+    ]
+  }
+  if (item.phase === 'queued' && uploads.running) {
+    return [
+      { id: 'cancel', label: 'Cancel', run: () => uploads.cancelItem(item) }
+    ]
+  }
+  return []
+}
+
 function onBadgeTap(item) {
-  if (!['failed', 'rejected', 'cancelled', 'duplicate'].includes(item.phase)) {
+  if (
+    !['failed', 'rejected', 'cancelled', 'duplicate', 'paused'].includes(
+      item.phase
+    )
+  ) {
     return
   }
   openReasonId.value = openReasonId.value === item.id ? '' : item.id
@@ -648,6 +702,35 @@ function finish() {
   color: #fff;
   font-size: 11px;
   line-height: 1.3;
+}
+
+.an-upload__controls {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: 4px;
+  z-index: 2;
+  display: flex;
+  gap: 4px;
+}
+
+.an-upload__controls button {
+  flex: 1;
+  min-height: 28px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.62);
+  color: #fff;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.an-upload__stats {
+  margin: 0 0 10px;
+  color: var(--an-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
 }
 
 .an-upload__fields {

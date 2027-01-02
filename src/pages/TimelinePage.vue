@@ -88,25 +88,40 @@ const scope = ref(
 const summary = ref(null)
 let pollTimer = 0
 
-const visibleItems = computed(() => {
-  if (route.query.view === 'favorites') {
-    return items.value.filter(photo => gallery.isFavorite(photo))
-  }
-  return items.value
+const viewMode = computed(() => {
+  if (route.query.view === 'favorites') return 'favorites'
+  if (route.query.view === 'hidden') return 'hidden'
+  return 'library'
 })
 
-const libraryTitle = computed(() =>
-  route.query.view === 'favorites' ? 'Favorites' : 'Your photos'
-)
+const visibleItems = computed(() => {
+  if (viewMode.value === 'favorites') {
+    return items.value.filter(photo => gallery.isFavorite(photo))
+  }
+  if (viewMode.value === 'hidden') {
+    return items.value.filter(photo => gallery.isHidden(photo))
+  }
+  return items.value.filter(photo => !gallery.isHidden(photo))
+})
+
+const libraryTitle = computed(() => {
+  if (viewMode.value === 'favorites') return 'Favorites'
+  if (viewMode.value === 'hidden') return 'Hidden'
+  return 'Your photos'
+})
 
 const emptyTitle = computed(() => {
-  if (route.query.view === 'favorites') return 'No favorites yet'
+  if (viewMode.value === 'favorites') return 'No favorites yet'
+  if (viewMode.value === 'hidden') return 'Nothing is hidden'
   if (scope.value === 'shared') return 'Nothing has been shared with you yet'
   return 'No photos in this library yet'
 })
 const emptyBody = computed(() => {
-  if (route.query.view === 'favorites') {
+  if (viewMode.value === 'favorites') {
     return 'Tap the heart on a photo to keep it here for quick return visits.'
+  }
+  if (viewMode.value === 'hidden') {
+    return 'Photos you hide leave the main library and appear here until you unhide them.'
   }
   if (scope.value === 'shared') {
     return 'When a family member shares a photo with you, it will appear here.'
@@ -122,13 +137,20 @@ function setScope(next) {
   })
 }
 
+function listParams(pageNumber = 1) {
+  const params = { scope: scope.value, page: pageNumber }
+  if (viewMode.value === 'favorites') params.favorites = true
+  if (viewMode.value === 'hidden') params.hidden = true
+  return params
+}
+
 async function reload(quiet = false) {
   if (!quiet) loading.value = true
   error.value = ''
   page.value = 1
   try {
     const [result, nextSummary] = await Promise.all([
-      listPhotos({ scope: scope.value, page: 1 }),
+      listPhotos(listParams(1)),
       timelineSummary(scope.value).catch(() => null)
     ])
     items.value = result.photos
@@ -147,10 +169,7 @@ async function loadMore() {
   if (!hasMore.value || loadingMore.value || loading.value) return
   loadingMore.value = true
   try {
-    const result = await listPhotos({
-      scope: scope.value,
-      page: page.value + 1
-    })
+    const result = await listPhotos(listParams(page.value + 1))
     const seen = new Set(
       items.value.map(photo => String(photo.uuid || photo.id))
     )
@@ -190,6 +209,11 @@ function pollProcessing() {
 }
 
 watch(scope, () => reload())
+
+watch(
+  () => route.query.view,
+  () => reload()
+)
 
 watch(
   () => route.query.scope,

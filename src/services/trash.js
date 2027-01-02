@@ -41,6 +41,19 @@ export async function trashPhoto(photo) {
   return normalizeTrashItem(unwrapRecord(data) || photo)
 }
 
+export async function bulkTrashPhotosFallback(photos) {
+  const results = []
+  for (const photo of photos) {
+    try {
+      await trashPhoto(photo)
+      results.push({ id: photoRouteId(photo), ok: true })
+    } catch {
+      results.push({ id: photoRouteId(photo), ok: false })
+    }
+  }
+  return results
+}
+
 export async function restorePhoto(photo) {
   const id = photoRouteId(photo)
   const { data } = await api.post(`/api/trash/${id}/restore`)
